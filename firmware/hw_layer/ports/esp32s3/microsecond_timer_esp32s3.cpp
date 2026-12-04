@@ -1,0 +1,60 @@
+// Experimental rusEFI hardware timer port. Bench only; not vehicle firmware.
+#include "global.h"
+#include "port_microsecond_timer.h"
+#include "timer_deadline.h"
+#include "scheduler_clock.h"
+#include "driver/gptimer.h"
+#include "esp_err.h"
+#include <cstdlib>
+
+namespace {
+gptimer_handle_t timer = nullptr;
+
+// The production scheduler callback graph is not yet verified IRAM-safe.
+// Do not enable cache-disabled callback execution with this implementation.
+bool on_alarm(gptimer_handle_t, const gptimer_alarm_event_data_t*, void*) {
+    portMicrosecondTimerCallback();
+    return false;
+}
+
+uint64_t read_count() {
+    uint64_t count = 0;
+    if (!timer) std::abort();
+    ESP_ERROR_CHECK(gptimer_get_raw_count(timer, &count));
+    return count;
+}
+}
+
+void portInitMicrosecondTimer() {
+    if (timer) return;
+    gptimer_config_t config{};
+    config.clk_src = GPTIMER_CLK_SRC_DEFAULT;
+    config.direction = GPTIMER_COUNT_UP;
+    config.resolution_hz = rusefi_esp32s3::tick_hz;
+    ESP_ERROR_CHECK(gptimer_new_timer(&config, &timer));
+    uint32_t actual = 0;
+    ESP_ERROR_CHECK(gptimer_get_resolution(timer, &actual));
+    if (actual != rusefi_esp32s3::tick_hz) std::abort();
+    gptimer_event_callbacks_t callbacks{};
+    callbacks.on_alarm = on_alarm;
+    ESP_ERROR_CHECK(gptimer_register_event_callbacks(timer, &callbacks, nullptr));
+    ESP_ERROR_CHECK(gptimer_enable(timer));
+    ESP_ERROR_CHECK(gptimer_set_raw_count(timer, 0));
+    ESP_ERROR_CHECK(gptimer_start(timer));
+}
+
+uint64_t esp32s3SchedulerTicks() {
+    return read_count();
+}
+
+uint32_t getTimeNowLowerNt() {
+    return static_cast<uint32_t>(read_count());
+}
+
+void portSetHardwareSchedulerTimer(efitick_t nowNt, efitick_t setTimeNt) {
+    (void)nowNt;
+    gptimer_alarm_config_t alarm{};
+    alarm.alarm_count = rusefi_esp32s3::alarm_count(read_count(), static_cast<uint32_t>(setTimeNt));
+    alarm.flags.auto_reload_on_alarm = false;
+    ESP_ERROR_CHECK(gptimer_set_alarm_action(timer, &alarm));
+}

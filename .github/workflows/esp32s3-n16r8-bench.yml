@@ -1,0 +1,56 @@
+name: ESP32-S3 N16R8 bench build
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - esp32s3-port
+    paths:
+      - 'esp32s3/**'
+      - 'firmware/**'
+      - '.github/workflows/esp32s3-n16r8-bench.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore pinned libfirmware when using a Git submodule checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-files --stage firmware/libfirmware | grep -q '^160000 '; then
+            git submodule update --init --recursive firmware/libfirmware
+          fi
+          test -f firmware/libfirmware/util/src/timer.cpp
+      - name: Cross-compile using the official ESP-IDF 5.4 Linux image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$GITHUB_WORKSPACE:/project" -w /project \
+            espressif/idf:release-v5.4 bash esp32s3/build-n16r8.sh
+      - name: Preserve build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32s3-n16r8-build-diagnostics
+          if-no-files-found: warn
+          path: |
+            esp32s3/bench/build-n16r8-r8/build.log
+            esp32s3/bench/build-n16r8-r8/sdkconfig
+            esp32s3/bench/build-n16r8-r8/CMakeCache.txt
+            esp32s3/bench/build-n16r8-r8/log/
+      - name: Preserve successfully built bench firmware
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32s3-n16r8-bench-firmware
+          if-no-files-found: error
+          path: |
+            esp32s3/bench/build-n16r8-r8/*.bin
+            esp32s3/bench/build-n16r8-r8/*.elf
+            esp32s3/bench/build-n16r8-r8/*.map
+            esp32s3/bench/build-n16r8-r8/bootloader/bootloader.bin
+            esp32s3/bench/build-n16r8-r8/partition_table/partition-table.bin
+            esp32s3/bench/build-n16r8-r8/flasher_args.json
