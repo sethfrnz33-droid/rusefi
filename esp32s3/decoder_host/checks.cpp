@@ -119,6 +119,85 @@ unsigned runDecoderBench(){
     clockTicks=-1;
     return checks;
 }
+// Run before switching getTimeNowNt() to the physical scheduler clock.
+// The 24-1 cam-speed wheel has a unique full 720-degree reference.
+// A 60-2 crank-speed wheel only establishes a 360-degree reference;
+// deliberately do not fabricate cam disambiguation.
+unsigned prepareV8DecodedPhaseSamples(DecodedPhaseSample (&samples)[decoderPhaseCases]){
+    unsigned checks=0;
+    auto check=[&](bool ok){
+        ++checks;
+        if(!ok){std::fprintf(stderr,"decoded phase check %u failed\n",checks);std::abort();}
+    };
+    for(auto mode:{FOUR_STROKE_CAM_SENSOR,FOUR_STROKE_CRANK_SENSOR}){
+        const int teeth=mode==FOUR_STROKE_CAM_SENSOR?24:60;
+        const int missing=mode==FOUR_STROKE_CAM_SENSOR?1:2;
+        for(unsigned k=0;k<decoderPhaseCases;k++){
+            const unsigned requestedRpm=1000*(k+1);
+            auto& shape=getTriggerCentral()->triggerShape;
+            initializeSkippedToothTrigger(&shape,teeth,missing,mode,SyncEdge::RiseOnly);
+            Config cfg({trigger_type_e::TT_TOOTHED_WHEEL,teeth,missing});
+            TriggerDecoderBase decoder("v8-phase");
+            clockTicks=0;
+            shape.initializeSyncPoint(decoder,cfg);
+            check(!shape.shapeDefinitionError);
+            getTriggerCentral()->engineCycleEventCount=shape.getLength();
+            check(shape.getLength()<=PWM_PHASE_MAX_COUNT);
+            TriggerFormDetails details{};
+            details.prepareEventAngles(&shape);
+            decoder.resetState();
+            InstantRpmCalculator calc;
+            Listener listener;
+            DecodedPhaseSample selected{};
+            bool captured=false;
+            const unsigned size=shape.getSize();
+            const unsigned divider=static_cast<unsigned>(getCrankDivider(mode));
+            const bool fullCycle=!shape.needsDisambiguation()&&mode==FOUR_STROKE_CAM_SENSOR;
+            check(fullCycle==(mode==FOUR_STROKE_CAM_SENSOR));
+            for(unsigned rev=0;rev<8*divider;rev++){
+                for(unsigned j=0;j<size;j++){
+                    if(!needEvent(j,shape.wave,0))continue;
+                    auto signal=shape.wave.getChannelState(0,j)==TriggerValue::RISE?SHAFT_PRIMARY_RISING:SHAFT_PRIMARY_FALLING;
+                    if(!isUsefulSignal(signal,shape))continue;
+                    const double angle=(rev+double(shape.wave.getSwitchTime(j)))*shape.getCycleDuration();
+                    clockTicks=1000000+static_cast<efitick_t>(std::llround(angle*240000000.0/(360.0*requestedRpm)));
+                    auto result=decoder.decodeTriggerEvent("v8-phase",shape,&listener,cfg,signal,clockTicks);
+                    if(!result){check(rev<2u*divider);continue;}
+                    const auto idx=result.Value.CurrentIndex+(decoder.getSynchronizationCounter()%divider)*size;
+                    check(idx<shape.getLength());
+                    calc.updateInstantRpm(idx,shape,&details,idx,clockTicks);
+                    if(rev<4u*divider)continue;
+                    const float rpm=calc.getInstantRpm();
+                    check(std::isfinite(rpm)&&std::fabs(rpm-requestedRpm)<requestedRpm*0.002f);
+                    const float phase=details.eventAngles[idx];
+                    check(std::isfinite(phase)&&phase>=0&&phase<720);
+                    DecodedPhaseSample sample{clockTicks,rpm,phase,decoder.getShaftSynchronized(),fullCycle};
+                    check(sample.ready()==fullCycle);
+                    // Select a different synchronized tooth per RPM case.
+                    if(!captured&&rev==7*divider&&idx>=((k*size)/decoderPhaseCases)){
+                        selected=sample;captured=true;
+                    }
+                }
+            }
+            check(captured);
+            if(fullCycle){check(selected.ready());samples[k]=selected;}
+            else check(!selected.ready());
+            // Use the same actual decoder loss path as the existing regressions.
+            const unsigned oldLosses=listener.losses;
+            clockTicks+=2*NT_PER_SECOND;
+            decoder.decodeTriggerEvent("v8-gap",shape,&listener,cfg,SHAFT_PRIMARY_RISING,clockTicks);
+            check(!decoder.getShaftSynchronized());
+            check(listener.losses==oldLosses+1);
+            DecodedPhaseSample afterGap{clockTicks,selected.rpm,selected.phase,decoder.getShaftSynchronized(),fullCycle};
+            check(!afterGap.ready());
+#ifdef ESP_PLATFORM
+            chThdSleepMilliseconds(1);
+#endif
+        }
+    }
+    clockTicks=-1;
+    return checks;
+}
 #ifndef RUSEFI_WITH_DECODER_BENCH
 int main(){runDecoderBench();}
 #endif

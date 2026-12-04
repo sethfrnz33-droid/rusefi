@@ -171,6 +171,61 @@ void runCalculatedV8Bench(){
     ESP_LOGI("rusEFI","CALCULATED V8 PASS | edges=%u | 1000-12000 RPM | max edge late=%.2f us | max pulse error=%.2f us",
         (unsigned)calcEdges,calcMaxLate/4.0,calcMaxWidthError/4.0);
 }
+// Replay a recorded synchronized tooth on the physical timer. Prepare the
+// floating-point math in the engine task; only the atomic enqueue is in ISR.
+// No live GPIO or production FuelSchedule/SparkLogic controller here.
+DecodedPhaseSample phaseSamples[decoderPhaseCases]{};
+efitick_t replayReference=0,replayRelative[32]{};
+bool replayReady=false,replayFault=false;
+unsigned replayReferences=0;
+void replayDecodedTooth(unsigned){
+    if(!replayReady){replayFault=true;return;}
+    TimedAction actions[32]{};
+    for(unsigned j=0;j<32;j++){
+        calcDue[j]=replayReference+replayRelative[j];
+        actions[j]={calcDue[j],action_s::make<calcEdge>(j)};
+    }
+    if(!___engine.scheduler.scheduleTogether("decoded-v8",actions,32))replayFault=true;
+    ++replayReferences;
+}
+void runDecodedV8Replay(){
+    const auto priorEdges=calcEdges;
+    calcMaxLate=0;calcMaxWidthError=0;
+    for(unsigned cycle=0;cycle<100;cycle++){
+        const auto& sample=phaseSamples[cycle%decoderPhaseCases];
+        if(!sample.ready()||!std::isfinite(sample.phase)||!std::isfinite(sample.rpm))std::abort();
+        const unsigned rpm=static_cast<unsigned>(std::lround(sample.rpm));
+        const double ticksPerDegree=240000000.0/(360.0*sample.rpm);
+        // The fixture uses the decoded sync point as compression TDC for
+        // cylinder 1; this is NOT a real engine's calibrated trigger offset.
+        // Plan a full future cycle so every pair has adequate enqueue lead.
+        const double origin=1440.0-double(sample.phase);
+        for(unsigned i=0;i<8;i++){
+            const auto m=v8CalculatedPulse(i,rpm,cycle);
+            const double tdc=origin+90.0*i;
+            const auto fuelEnd=efitick_t(std::llround((tdc+360.0)*ticksPerDegree));
+            const auto sparkEnd=efitick_t(std::llround((tdc-m.advance)*ticksPerDegree));
+            const auto fuelWidth=efitick_t(std::llround(m.fuelMs*4000.0));
+            const auto dwellWidth=efitick_t(std::llround(m.dwellMs*4000.0));
+            if(fuelWidth<=0||dwellWidth<=0||fuelWidth>=720*ticksPerDegree||dwellWidth>=720*ticksPerDegree)std::abort();
+            const unsigned f=m.cylinder*2,s=(8+m.cylinder)*2;
+            replayRelative[f]=fuelEnd-fuelWidth;replayRelative[f+1]=fuelEnd;
+            replayRelative[s]=sparkEnd-dwellWidth;replayRelative[s+1]=sparkEnd;
+            if(replayRelative[f]<US2NT(1000)||replayRelative[s]<US2NT(1000))std::abort();
+        }
+        replayReady=sample.ready();
+        replayReference=getTimeNowNt()+US2NT(3000);
+        if(!___engine.scheduler.schedule("decoded-tooth",nullptr,replayReference,action_s::make<replayDecodedTooth>(0u)))std::abort();
+        const auto began=xTaskGetTickCount();
+        const unsigned expected=priorEdges+(cycle+1)*32;
+        while(readLocal(calcEdges)<expected&&xTaskGetTickCount()-began<pdMS_TO_TICKS(1000))vTaskDelay(1);
+        {chibios_rt::CriticalSectionLocker lock;
+         if(calcEdges!=expected||replayReferences!=cycle+1||replayFault||calcFault||calcActive||v8Fault||v8Shadow[0]||v8Shadow[1])std::abort();
+         replayReady=false;}
+    }
+    ESP_LOGI("rusEFI","DECODED V8 REPLAY PASS | references=%u | edges=%u | max edge late=%.2f us | max pulse error=%.2f us",
+        replayReferences,(unsigned)(calcEdges-priorEdges),calcMaxLate/4.0,calcMaxWidthError/4.0);
+}
 void stressEvent(unsigned index) {
     const auto now=getTimeNowNt();
     const auto delta=now-stressDeadlines[index];
@@ -193,7 +248,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R22 N16R8 bench (calculated V8 sequence and inhibited TLE8888 management, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R23 N16R8 bench (decoded phase replay, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
@@ -218,6 +273,7 @@ void bench(void*) {
     assertionCount = decoderChecks;
     sampleRpm = decoderBenchLastRpm();
     ESP_LOGI("rusEFI", "%u synthetic runtime decoder + RPM checks passed", decoderChecks);
+    ESP_LOGI("rusEFI","%u decoded phase and synchronization-loss assertions passed",prepareV8DecodedPhaseSamples(phaseSamples));
     ESP_LOGI("rusEFI", "Starting physical GPTimer scheduler checks (no GPIO output)");
     stage = 5;publish();
     // Check representative functions at runtime rather than silently assuming placement.
@@ -313,6 +369,7 @@ void bench(void*) {
     const auto continuousIrqs=benchAlarmCount();
     runV8RoutingBench();
     runCalculatedV8Bench();
+    runDecodedV8Replay();
     stage = 8;publish();
     for (;;) {
         refreshHeap();publish();
