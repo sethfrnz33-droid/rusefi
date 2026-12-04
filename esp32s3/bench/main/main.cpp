@@ -14,10 +14,12 @@
 void resetBenchAlarmStats();
 uint32_t benchAlarmEntryLateTicks();
 uint32_t benchAlarmCount();
+uint32_t benchDispatchTicks(efitick_t now);
+void usePhysicalSchedulerClock();
 namespace {
 std::atomic<unsigned> callbacks{0};
 std::atomic<uint32_t> stage{0}, assertionCount{0}, sampleRpm{0};
-std::atomic<uint32_t> max_late{0};
+std::atomic<uint32_t> max_late{0}, basicDispatch{UINT32_MAX}, burstDispatch{UINT32_MAX}, continuousDispatch{UINT32_MAX};
 std::atomic<bool> early{false};
 efitick_t deadlines[3];
 std::atomic<uint32_t> injectorChecks{0}, pulseUs{0}, stressCallbacks{0}, stressLate{0};
@@ -29,36 +31,47 @@ efitick_t continuousStart=0;
 std::atomic<uint32_t> continuousCount{0},continuousLate{0},over5{0},over10{0},loadCount{0},pollDelta{0},loadPulse{0};
 std::atomic<bool> continuousError{false};
 void continuousEvent(unsigned index) {
-    const auto delta=getTimeNowNt()-(continuousStart+efitick_t(index)*eventSpacing);
+    const auto now=getTimeNowNt();
+    const auto delta=now-(continuousStart+efitick_t(index)*eventSpacing);
     if(delta<0 || continuousCount.load(std::memory_order_relaxed)!=index) {
         continuousError.store(true,std::memory_order_relaxed);
     } else {
-        if(delta>continuousLate.load(std::memory_order_relaxed))continuousLate.store(uint32_t(delta),std::memory_order_relaxed);
-        if(delta>20)over5.fetch_add(1,std::memory_order_relaxed);
-        if(delta>40)over10.fetch_add(1,std::memory_order_relaxed);
+        if(delta>continuousLate.load(std::memory_order_relaxed)){
+            continuousDispatch.store(benchDispatchTicks(now),std::memory_order_relaxed);
+            continuousLate.store(uint32_t(delta),std::memory_order_relaxed);
+        }
+        if(delta>20)over5.store(over5.load(std::memory_order_relaxed)+1,std::memory_order_relaxed);
+        if(delta>40)over10.store(over10.load(std::memory_order_relaxed)+1,std::memory_order_relaxed);
     }
     const unsigned next=index+lookahead;
     // The upstream executor supports reentrant scheduling from its callbacks.
     if(next<continuousTotal && !___engine.scheduler.schedule("continuous",nullptr,continuousStart+efitick_t(next)*eventSpacing,action_s::make<continuousEvent>(next)))
         continuousError.store(true,std::memory_order_relaxed);
-    continuousCount.fetch_add(1,std::memory_order_release);
+    continuousCount.store(continuousCount.load(std::memory_order_relaxed)+1,std::memory_order_release);
 }
 void stressEvent(unsigned index) {
-    const auto delta=getTimeNowNt()-stressDeadlines[index];
+    const auto now=getTimeNowNt();
+    const auto delta=now-stressDeadlines[index];
     const auto prior=stressCallbacks.load(std::memory_order_relaxed);
     if(delta<0 || prior%32!=index) stressInvalid.store(true,std::memory_order_relaxed);
-    else if(static_cast<uint64_t>(delta)>stressLate.load(std::memory_order_relaxed)) stressLate.store(static_cast<uint32_t>(delta),std::memory_order_relaxed);
-    stressCallbacks.fetch_add(1,std::memory_order_release);
+    else if(static_cast<uint64_t>(delta)>stressLate.load(std::memory_order_relaxed)) {
+        burstDispatch.store(benchDispatchTicks(now),std::memory_order_relaxed);
+        stressLate.store(static_cast<uint32_t>(delta),std::memory_order_relaxed);
+    }
+    stressCallbacks.store(prior+1,std::memory_order_release);
 }
 void event(unsigned index) {
-    const auto delta = getTimeNowNt() - deadlines[index];
+    const auto now=getTimeNowNt();
+    const auto delta = now - deadlines[index];
     if (delta < 0) early.store(true, std::memory_order_relaxed);
-    else if (static_cast<uint64_t>(delta) > max_late.load(std::memory_order_relaxed))
+    else if (static_cast<uint64_t>(delta) > max_late.load(std::memory_order_relaxed)) {
+        basicDispatch.store(benchDispatchTicks(now),std::memory_order_relaxed);
         max_late.store(static_cast<uint32_t>(delta), std::memory_order_relaxed);
-    callbacks.fetch_add(1, std::memory_order_release);
+    }
+    callbacks.store(callbacks.load(std::memory_order_relaxed)+1,std::memory_order_release);
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R13 N16R8 bench (R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R14 N16R8 bench (R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     stage.store(1);
     const auto mathChecks = runEngineMathBench();
@@ -82,6 +95,7 @@ void bench(void*) {
     ESP_LOGI("rusEFI", "Starting physical GPTimer scheduler checks (no GPIO output)");
     stage.store(5);
     initSingleTimerExecutorHardware();
+    usePhysicalSchedulerClock();
     resetBenchAlarmStats();
     auto& scheduler = ___engine.scheduler;
     for (unsigned i = 0; i < 100; ++i) {
@@ -99,6 +113,7 @@ void bench(void*) {
     }
     ESP_LOGI("rusEFI", "300 actual scheduler callbacks; maximum lateness %.2f us", max_late.load() / 4.0);
     ESP_LOGI("rusEFI","Basic timer entry max %.2f us | interrupts=%u",benchAlarmEntryLateTicks()/4.0,(unsigned)benchAlarmCount());
+    ESP_LOGI("rusEFI","Basic worst event dispatch ticks=%u (0xffffffff=task or unavailable)",(unsigned)basicDispatch.load());
     resetBenchAlarmStats();
     ESP_LOGI("rusEFI", "Bench only: no GPIO or engine outputs configured.");
     ESP_LOGI("rusEFI", "Starting V8-equivalent 12000 RPM scheduler bursts: 32 events/10 ms, no pins");
@@ -119,6 +134,7 @@ void bench(void*) {
     }
     ESP_LOGI("rusEFI","Stress complete: %u events; maximum lateness %.2f us",(unsigned)stressCallbacks.load(),stressLate.load()/4.0);
     ESP_LOGI("rusEFI","Burst timer entry max %.2f us | interrupts=%u",benchAlarmEntryLateTicks()/4.0,(unsigned)benchAlarmCount());
+    ESP_LOGI("rusEFI","Burst worst event dispatch ticks=%u (0xffffffff=task or unavailable)",(unsigned)burstDispatch.load());
     stage.store(6);
     ESP_LOGI("rusEFI","Connect TunerStudio; continuous stress begins after 10 output polls");
     const auto waitingPolls=benchOutputPolls();
@@ -151,7 +167,7 @@ void bench(void*) {
             callbacks.load(std::memory_order_acquire), max_late.load(std::memory_order_relaxed) / 4.0,
             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
         ESP_LOGI("rusEFI","CONTINUOUS | events=%u | max=%.2f us | >5us=%u | >10us=%u | polls=%u",(unsigned)continuousCount.load(),continuousLate.load()/4.0,(unsigned)over5.load(),(unsigned)over10.load(),(unsigned)pollDelta.load());
-        ESP_LOGI("rusEFI","TIMER ENTRY | max=%.2f us | interrupts=%u",benchAlarmEntryLateTicks()/4.0,(unsigned)benchAlarmCount());
+        ESP_LOGI("rusEFI","TIMER ENTRY | max=%.2f us | interrupts=%u | worst event dispatch ticks=%u",benchAlarmEntryLateTicks()/4.0,(unsigned)benchAlarmCount(),(unsigned)continuousDispatch.load());
         vTaskDelay(pdMS_TO_TICKS(5000));
     }
 }

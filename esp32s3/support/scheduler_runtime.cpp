@@ -8,11 +8,16 @@ BenchConfig* engineConfiguration = &config;
 #ifdef RUSEFI_WITH_DECODER_BENCH
 #include "../decoder_host/decoder_checks.h"
 #endif
+// One-way switch after synthetic decoder tests, before scheduling any physical alarm.
+static bool physicalClockOnly=false;
+void usePhysicalSchedulerClock(){physicalClockOnly=true;}
 efitick_t getTimeNowNt() {
 #ifdef RUSEFI_WITH_DECODER_BENCH
     // Only used during the synthetic bench, before the scheduler starts.
-    const auto synthetic=decoderBenchClock();
-    if (synthetic>=0) return synthetic;
+    if(!physicalClockOnly){
+        const auto synthetic=decoderBenchClock();
+        if (synthetic>=0) return synthetic;
+    }
 #endif
     return static_cast<efitick_t>(esp32s3SchedulerTicks());
 }
