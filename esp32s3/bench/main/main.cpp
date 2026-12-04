@@ -11,6 +11,9 @@
 #include "../../core_support/rpm_checks.h"
 #include "esp_heap_caps.h"
 #include "../../decoder_host/decoder_checks.h"
+void resetBenchAlarmStats();
+uint32_t benchAlarmEntryLateTicks();
+uint32_t benchAlarmCount();
 namespace {
 std::atomic<unsigned> callbacks{0};
 std::atomic<uint32_t> stage{0}, assertionCount{0}, sampleRpm{0};
@@ -55,7 +58,7 @@ void event(unsigned index) {
     callbacks.fetch_add(1, std::memory_order_release);
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R12 N16R8 bench: synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R13 N16R8 bench (R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     stage.store(1);
     const auto mathChecks = runEngineMathBench();
@@ -79,6 +82,7 @@ void bench(void*) {
     ESP_LOGI("rusEFI", "Starting physical GPTimer scheduler checks (no GPIO output)");
     stage.store(5);
     initSingleTimerExecutorHardware();
+    resetBenchAlarmStats();
     auto& scheduler = ___engine.scheduler;
     for (unsigned i = 0; i < 100; ++i) {
         const auto start = getTimeNowNt();
@@ -94,6 +98,8 @@ void bench(void*) {
         if (callbacks.load(std::memory_order_acquire) != expected || early.load()) std::abort();
     }
     ESP_LOGI("rusEFI", "300 actual scheduler callbacks; maximum lateness %.2f us", max_late.load() / 4.0);
+    ESP_LOGI("rusEFI","Basic timer entry max %.2f us | interrupts=%u",benchAlarmEntryLateTicks()/4.0,(unsigned)benchAlarmCount());
+    resetBenchAlarmStats();
     ESP_LOGI("rusEFI", "Bench only: no GPIO or engine outputs configured.");
     ESP_LOGI("rusEFI", "Starting V8-equivalent 12000 RPM scheduler bursts: 32 events/10 ms, no pins");
     // 250 isolated four-stroke-equivalent event bursts. Inter-burst gaps are not
@@ -112,11 +118,13 @@ void bench(void*) {
         if(stressCallbacks.load(std::memory_order_acquire)!=expected||stressInvalid.load())std::abort();
     }
     ESP_LOGI("rusEFI","Stress complete: %u events; maximum lateness %.2f us",(unsigned)stressCallbacks.load(),stressLate.load()/4.0);
+    ESP_LOGI("rusEFI","Burst timer entry max %.2f us | interrupts=%u",benchAlarmEntryLateTicks()/4.0,(unsigned)benchAlarmCount());
     stage.store(6);
     ESP_LOGI("rusEFI","Connect TunerStudio; continuous stress begins after 10 output polls");
     const auto waitingPolls=benchOutputPolls();
     while(benchOutputPolls()-waitingPolls<10) vTaskDelay(1);
     const auto startPolls=benchOutputPolls();
+    resetBenchAlarmStats();
     continuousStart=getTimeNowNt()+US2NT(10000);
     TimedAction initial[lookahead]{};
     for(unsigned j=0;j<lookahead;j++) initial[j]=TimedAction{continuousStart+efitick_t(j)*eventSpacing,action_s::make<continuousEvent>(j)};
@@ -135,6 +143,7 @@ void bench(void*) {
     if(continuousError.load() || continuousCount.load()!=continuousTotal)std::abort();
     pollDelta.store(benchOutputPolls()-startPolls);
     stage.store(8);
+    ESP_LOGI("rusEFI","Continuous timer entry max %.2f us | interrupts=%u",benchAlarmEntryLateTicks()/4.0,(unsigned)benchAlarmCount());
     ESP_LOGI("rusEFI","CONTINUOUS PASS | events=%u | max=%.2f us | >5us=%u | >10us=%u | output polls=%u | math batches=%u",
         (unsigned)continuousCount.load(),continuousLate.load()/4.0,(unsigned)over5.load(),(unsigned)over10.load(),(unsigned)pollDelta.load(),(unsigned)loadCount.load());
     for (;;) {
@@ -142,6 +151,7 @@ void bench(void*) {
             callbacks.load(std::memory_order_acquire), max_late.load(std::memory_order_relaxed) / 4.0,
             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
         ESP_LOGI("rusEFI","CONTINUOUS | events=%u | max=%.2f us | >5us=%u | >10us=%u | polls=%u",(unsigned)continuousCount.load(),continuousLate.load()/4.0,(unsigned)over5.load(),(unsigned)over10.load(),(unsigned)pollDelta.load());
+        ESP_LOGI("rusEFI","TIMER ENTRY | max=%.2f us | interrupts=%u",benchAlarmEntryLateTicks()/4.0,(unsigned)benchAlarmCount());
         vTaskDelay(pdMS_TO_TICKS(5000));
     }
 }
