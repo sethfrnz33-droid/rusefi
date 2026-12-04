@@ -332,7 +332,7 @@ void runLiveV8Bench(){
     }
     ESP_LOGI("rusEFI","LIVE V8 PASS | teeth=%u | batches=%u | edges=%u | max RPM error=%.3f%% | tooth late=%.2f us | output late=%.2f us | pulse error=%.2f us | queue peak=%u",
         totalTeeth,totalCycles,(unsigned)(calcEdges-firstEdges),double(maxRpmError),
-        worstToothLate/4.0,calcMaxLate/4.0,calcMaxWidthError/4.0,peakQueue);
+        worstToothLate/4.0,calcMaxLate/4.0,calcMaxWidthError/4.0,static_cast<unsigned>(peakQueue));
 }
 void stressEvent(unsigned index) {
     const auto now=getTimeNowNt();
