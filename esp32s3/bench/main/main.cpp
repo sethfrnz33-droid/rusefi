@@ -434,6 +434,7 @@ void runContinuousV8Ramp(){
     double previousPhase=0,unwrapped=0,truthOffset=0;
     double maxPhaseError=0,maxRpmError=0;
     uint32_t maxEdgeLate=0,maxWidthError=0,maxTaskDelay=0;
+    efitick_t minCommitLead=INT64_MAX;
     rampStart=getTimeNowNt()+US2NT(5000);
     if(!___engine.scheduler.schedule("ramp-tooth",nullptr,rampToothDue(0),action_s::make<rampToothEvent>(0u)))std::abort();
     const auto wallStart=esp_timer_get_time();
@@ -504,12 +505,23 @@ void runContinuousV8Ramp(){
                 const double remaining=plan.endPhase-unwrapped;
                 const auto close=stamp+efitick_t(std::llround(remaining*ticksPerDegree));
                 const auto open=close-plan.width;
-                if(open-stamp>90.0*ticksPerDegree)continue;
+                // Commit earlier than R25's original 90 degree horizon:
+                // the missing-tooth gap can consume 60 degrees of that lead.
+                // At 12000 RPM 180 degrees provides 2.5 ms before opening.
+                // The paired close and channel separation checks remain mandatory.
+                if(open-stamp>180.0*ticksPerDegree)continue;
                 const auto now=getTimeNowNt();
-                if(open<now+US2NT(80)||open<=plan.lastClose){
-                    ESP_LOGE("rusEFI","RAMP missed lead/overlap | channel=%u | cycle=%u | lead=%.2f us",plan.channel,plan.queued,(open-now)/4.0);
+                if(open<now+US2NT(80)){
+                    ESP_LOGE("rusEFI","RAMP LEAD FAILURE | channel=%u | cycle=%u | tooth=%u | rpm=%.1f | phase=%.2f | lead=%.2f us | task delay=%.2f us",
+                        plan.channel,plan.queued,tooth,double(sample.rpm),unwrapped,(open-now)/4.0,(now-stamp)/4.0);
                     std::abort();
                 }
+                if(open<=plan.lastClose){
+                    ESP_LOGE("rusEFI","RAMP OVERLAP FAILURE | channel=%u | cycle=%u | tooth=%u | rpm=%.1f | separation=%.2f us | width=%.2f us",
+                        plan.channel,plan.queued,tooth,double(sample.rpm),(open-plan.lastClose)/4.0,plan.width/4.0);
+                    std::abort();
+                }
+                minCommitLead=std::min(minCommitLead,open-now);
                 unsigned slot=32;
                 {chibios_rt::CriticalSectionLocker lock;
                  for(unsigned s=i*2;s<i*2+2;s++)if(!rampSlots[s].used){slot=s;break;}
@@ -538,6 +550,7 @@ void runContinuousV8Ramp(){
         rampConsumed,rampPulses,rampEdges,maxRpmError,maxPhaseError);
     ESP_LOGI("rusEFI","RAMP TIMING | tooth late=%.2f us | task delay=%.2f us | edge late=%.2f us | width error=%.2f us | peak pairs=%u | queue peak=%u | Wi-Fi polls=%u",
         rampLate/4.0,maxTaskDelay/4.0,maxEdgeLate/4.0,maxWidthError/4.0,rampPeakPairs,(unsigned)liveQueueHigh,polls);
+    ESP_LOGI("rusEFI","RAMP minimum committed opening lead=%.2f us",minCommitLead/4.0);
     rampOwner=nullptr;
 }
 void stressEvent(unsigned index) {
