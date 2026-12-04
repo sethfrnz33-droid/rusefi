@@ -3,7 +3,7 @@ set(PORT "${ROOT}/firmware/hw_layer/ports/esp32s3")
 set(TIMER "${ROOT}/firmware/controllers/system/timer")
 set(MICRO "${ROOT}/firmware/hw_layer/microsecond_timer")
 set(SUPPORT "${ROOT}/esp32s3/support")
-idf_component_register(SRCS "main.cpp" "${SUPPORT}/scheduler_runtime.cpp" "${ROOT}/firmware/libfirmware/util/src/timer.cpp"
+idf_component_register(SRCS "main.cpp" "${SUPPORT}/scheduler_runtime.cpp"
     "${PORT}/microsecond_timer_esp32s3.cpp" "${TIMER}/event_queue.cpp" "${TIMER}/single_timer_executor.cpp"
     INCLUDE_DIRS "${ROOT}/firmware/libfirmware/util/include" "${SUPPORT}" "${PORT}" "${TIMER}" "${MICRO}" "${ROOT}/firmware/ext_algo" "${ROOT}/firmware/controllers/algo"
     REQUIRES esp_driver_gptimer freertos heap engine_math_bench)

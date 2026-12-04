@@ -8,6 +8,9 @@ idf_component_register(SRCS
     "${F}/util/math/interpolation.cpp"
     "${F}/util/math/efi_pid.cpp"
     "${F}/controllers/hysteresis.cpp"
+    # Keep the upstream Timer implementation with its decoder consumers to avoid
+    # a backward static-archive dependency on the main component.
+    "${F}/libfirmware/util/src/timer.cpp"
     "${S}/runtime.cpp" "${S}/core_checks.cpp"
     PRIV_INCLUDE_DIRS "${F}/libfirmware/util/include" "${S}" "${F}/controllers/algo" "${F}/controllers/algo/airmass"
     "${F}/controllers" "${F}/controllers/generated" "${F}/controllers/core"
