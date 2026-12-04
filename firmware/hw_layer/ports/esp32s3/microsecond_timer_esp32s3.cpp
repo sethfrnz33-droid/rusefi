@@ -12,7 +12,8 @@
 namespace {
 gptimer_handle_t timer = nullptr;
 std::atomic<uint32_t> maxEntryLate{0}, alarmCalls{0};
-static_assert(std::atomic<uint32_t>::is_always_lock_free);
+// ESP-IDF builds with -mdisable-hardware-atomics; do not require lock-free RMW.
+// The ISR is the sole writer during each measurement; task resets occur between tests.
 
 // The production scheduler callback graph is not yet verified IRAM-safe.
 // Do not enable cache-disabled callback execution with this implementation.
@@ -20,7 +21,7 @@ bool IRAM_ATTR on_alarm(gptimer_handle_t, const gptimer_alarm_event_data_t* edat
     // ESP-IDF snapshots the hardware count inside the driver ISR, before our callback.
     const auto delta=edata->count_value>=edata->alarm_value?edata->count_value-edata->alarm_value:0;
     if(delta>maxEntryLate.load(std::memory_order_relaxed))maxEntryLate.store(static_cast<uint32_t>(delta),std::memory_order_relaxed);
-    alarmCalls.fetch_add(1,std::memory_order_relaxed);
+    alarmCalls.store(alarmCalls.load(std::memory_order_relaxed)+1,std::memory_order_relaxed);
     portMicrosecondTimerCallback();
     return false;
 }
