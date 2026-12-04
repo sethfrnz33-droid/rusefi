@@ -91,7 +91,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R16 N16R8 bench (R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R17 N16R8 bench (R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
@@ -177,14 +177,23 @@ void bench(void*) {
     if(!scheduler.scheduleTogether("continuous",initial,lookahead))std::abort();
     ESP_LOGI("rusEFI","Continuous 60-second 12000 RPM equivalent test started");
     unsigned loops=0;
+    uint32_t minPollsPerSecond=UINT32_MAX,previousPolls=startPolls,fullPollWindows=0;
     const auto startUs=esp_timer_get_time();
     auto nextPublish=startUs;
+    auto nextPollWindow=startUs+1000000;
     while(readLocal(continuousCount)<continuousTotal){
         if(readLocal(continuousError) || esp_timer_get_time()-startUs>65000000)std::abort();
         loadPulse = runInjectorLoadStep(loops++);
         loadCount = loops;
         const auto nowUs=esp_timer_get_time();
         if(nowUs>=nextPublish){pollDelta=benchOutputPolls()-startPolls;publish();nextPublish=nowUs+10000;}
+        if(nowUs>=nextPollWindow){
+            const auto polls=benchOutputPolls();
+            minPollsPerSecond=std::min(minPollsPerSecond,polls-previousPolls);
+            previousPolls=polls;
+            ++fullPollWindows;
+            nextPollWindow+=1000000;
+        }
         vTaskDelay(1);
     }
     if(readLocal(continuousError) || readLocal(continuousCount)!=continuousTotal)std::abort();
@@ -192,6 +201,7 @@ void bench(void*) {
     refreshHeap();
     stage = 8;publish();
     ESP_LOGI("rusEFI","Continuous timer entry max %.2f us | interrupts=%u",benchAlarmEntryLateTicks()/4.0,(unsigned)benchAlarmCount());
+    ESP_LOGI("rusEFI","Wi-Fi load | polls=%u | mean=%.2f/s | minimum 1s window=%u | full windows=%u",(unsigned)pollDelta,pollDelta/60.0,(unsigned)(fullPollWindows?minPollsPerSecond:0),(unsigned)fullPollWindows);
     ESP_LOGI("rusEFI","CONTINUOUS PASS | events=%u | max=%.2f us | >5us=%u | >10us=%u | output polls=%u | math batches=%u",
         (unsigned)continuousCount,continuousLate/4.0,(unsigned)over5,(unsigned)over10,(unsigned)pollDelta,(unsigned)loadCount);
     for (;;) {
@@ -201,6 +211,7 @@ void bench(void*) {
             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
         ESP_LOGI("rusEFI","CONTINUOUS | events=%u | max=%.2f us | >5us=%u | >10us=%u | polls=%u",(unsigned)continuousCount,continuousLate/4.0,(unsigned)over5,(unsigned)over10,(unsigned)pollDelta);
         ESP_LOGI("rusEFI","TIMER ENTRY | max=%.2f us | interrupts=%u | worst event dispatch ticks=%u",benchAlarmEntryLateTicks()/4.0,(unsigned)benchAlarmCount(),(unsigned)continuousDispatch);
+        ESP_LOGI("rusEFI","WI-FI LOAD | mean=%.2f/s | minimum 1s window=%u",pollDelta/60.0,(unsigned)(fullPollWindows?minPollsPerSecond:0));
         vTaskDelay(pdMS_TO_TICKS(5000));
     }
 }

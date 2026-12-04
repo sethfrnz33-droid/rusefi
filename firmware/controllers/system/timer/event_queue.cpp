@@ -306,9 +306,19 @@ bool EventQueue::executeOne(efitick_t now) {
 	// near future - spin wait for the event to happen and avoid the
 	// overhead of rescheduling the timer.
 	// yes, that's a busy wait but that's what we need here
+#if defined(ESP_PLATFORM) && defined(RUSEFI_WITH_DECODER_BENCH)
+    // 'now' is a fresh monotonic reading from the executor. If the event is
+    // already due, a second GPTimer register capture cannot change that.
+    if (current->getMomentNt() > now) {
+        while (current->getMomentNt() > getTimeNowNt()) {
+            UNIT_TEST_BUSY_WAIT_CALLBACK();
+        }
+    }
+#else
 	while (current->getMomentNt() > getTimeNowNt()) {
 		UNIT_TEST_BUSY_WAIT_CALLBACK();
 	}
+#endif
 
 	// step the head forward, unlink this element, clear scheduled flag
 	m_head = current->next;

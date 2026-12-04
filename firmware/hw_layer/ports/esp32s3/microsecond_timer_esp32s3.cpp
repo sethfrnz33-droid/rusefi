@@ -69,7 +69,11 @@ uint32_t getTimeNowLowerNt() {
 void portSetHardwareSchedulerTimer(efitick_t nowNt, efitick_t setTimeNt) {
     (void)nowNt;
     gptimer_alarm_config_t alarm{};
-    alarm.alarm_count = rusefi_esp32s3::alarm_count(read_count(), static_cast<uint32_t>(setTimeNt));
+    // Wake the executor 6 us before its deadline to cover dispatch overhead.
+    // The upstream queue still checks the unmodified absolute event time and
+    // spins only within its existing 8 us near-event window. No early output.
+    constexpr uint32_t wakeAdvanceTicks=24;
+    alarm.alarm_count = rusefi_esp32s3::alarm_count(read_count(), static_cast<uint32_t>(setTimeNt)-wakeAdvanceTicks);
     alarm.flags.auto_reload_on_alarm = false;
     ESP_ERROR_CHECK(gptimer_set_alarm_action(timer, &alarm));
 }
