@@ -198,6 +198,84 @@ unsigned prepareV8DecodedPhaseSamples(DecodedPhaseSample (&samples)[decoderPhase
     clockTicks=-1;
     return checks;
 }
+
+unsigned runPrimaryPhaseBench(){
+    unsigned checks=0;
+    auto check=[&](bool ok){
+        ++checks;
+        if(!ok){std::fprintf(stderr,"primary phase assertion %u failed\n",checks);std::abort();}
+    };
+    for(unsigned rpm:{1000u,6000u,12000u})for(int wanted:{0,1}){
+        clockTicks=0;
+        auto& shape=getTriggerCentral()->triggerShape;
+        initializeSkippedToothTrigger(&shape,60,2,FOUR_STROKE_CRANK_SENSOR,SyncEdge::RiseOnly);
+        Config cfg({trigger_type_e::TT_TOOTHED_WHEEL,60,2});
+        PrimaryTriggerDecoder decoder("primary phase");
+        shape.initializeSyncPoint(decoder,cfg);
+        check(!shape.shapeDefinitionError&&shape.needsDisambiguation());
+        getTriggerCentral()->engineCycleEventCount=shape.getLength();
+        check(shape.getLength()<=PWM_PHASE_MAX_COUNT);
+        TriggerFormDetails details{};
+        details.prepareEventAngles(&shape);
+        decoder.resetState();
+        decoder.setNeedsDisambiguation(true,true);
+        InstantRpmCalculator calc;
+        Listener listener;
+        unsigned stable=0;
+        bool resolved=false;
+        const unsigned size=shape.getSize();
+        for(unsigned rev=0;rev<16;rev++){
+            for(unsigned j=0;j<size;j++){
+                if(!needEvent(j,shape.wave,0))continue;
+                auto signal=shape.wave.getChannelState(0,j)==TriggerValue::RISE?SHAFT_PRIMARY_RISING:SHAFT_PRIMARY_FALLING;
+                if(!isUsefulSignal(signal,shape))continue;
+                const double angle=(rev+double(shape.wave.getSwitchTime(j)))*360.0;
+                clockTicks=1000000+efitick_t(std::llround(angle*240000000.0/(360.0*rpm)));
+                auto result=decoder.decodeTriggerEvent("primary phase",shape,&listener,cfg,signal,clockTicks);
+                if(!result){check(rev<4);continue;}
+                auto idx=result.Value.CurrentIndex+(decoder.getSynchronizationCounter()%2)*size;
+                check(idx<shape.getLength());
+                if(!resolved){
+                    check(!decoder.hasSynchronizedPhase());
+                    // Synthetic, already-qualified cam reference. Test actual upstream
+                    // phase correction, NOT a complete VVT/cam decoder or physical cam input.
+                    if(rev==8&&result.Value.CurrentIndex==0){
+                        const int before=decoder.getSynchronizationCounter()%2;
+                        const auto shift=decoder.syncEnginePhase(2,wanted,720);
+                        check(shift==(before==wanted?0:360));
+                        check(decoder.getSynchronizationCounter()%2==wanted);
+                        check(decoder.hasSynchronizedPhase());
+                        calc.resetInstantRpm();
+                        idx=result.Value.CurrentIndex+(decoder.getSynchronizationCounter()%2)*size;
+                        resolved=true;
+                    }
+                }
+                calc.updateInstantRpm(idx,shape,&details,idx,clockTicks);
+                if(rev>=12){
+                    check(resolved&&decoder.getShaftSynchronized()&&decoder.hasSynchronizedPhase());
+                    check(std::fabs(calc.getInstantRpm()-rpm)<rpm*0.002f);
+                    ++stable;
+                }
+            }
+        }
+        check(resolved&&stable>0);
+        // The production listener must invalidate phase when crank sync is lost.
+        const unsigned losses=listener.losses;
+        clockTicks+=2*NT_PER_SECOND;
+        decoder.decodeTriggerEvent("primary phase gap",shape,&listener,cfg,SHAFT_PRIMARY_RISING,clockTicks);
+        check(!decoder.getShaftSynchronized()&&listener.losses==losses+1);
+        decoder.resetHasFullSync();
+        check(!decoder.hasSynchronizedPhase());
+        decoder.resetState();
+        check(!decoder.getShaftSynchronized()&&!decoder.hasSynchronizedPhase());
+#ifdef ESP_PLATFORM
+        chThdSleepMilliseconds(1);
+#endif
+    }
+    clockTicks=-1;
+    return checks;
+}
+
 namespace {
 struct LiveDecoderFixture {
     Config cfg{{trigger_type_e::TT_TOOTHED_WHEEL,24,1}};

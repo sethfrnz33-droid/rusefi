@@ -15,6 +15,7 @@
 #include "../../core_support/rpm_checks.h"
 #include "esp_heap_caps.h"
 #include "../../decoder_host/decoder_checks.h"
+unsigned runTriggerInputQueueChecks();
 unsigned runTle8888ProtocolChecks();
 unsigned runTle8888ManagementChecks();
 void resetBenchAlarmStats();
@@ -575,7 +576,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R25 N16R8 bench (continuous changing-speed V8 sequence, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R26 N16R8 bench (primary phase and trigger input transport, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
@@ -600,6 +601,8 @@ void bench(void*) {
     assertionCount = decoderChecks;
     sampleRpm = decoderBenchLastRpm();
     ESP_LOGI("rusEFI", "%u synthetic runtime decoder + RPM checks passed", decoderChecks);
+    ESP_LOGI("rusEFI","%u GPIO trigger queue assertions passed (no GPIO attached)",runTriggerInputQueueChecks());
+    ESP_LOGI("rusEFI","%u original primary crank/cam phase correction assertions passed (qualified synthetic cam reference)",runPrimaryPhaseBench());
     ESP_LOGI("rusEFI","%u decoded phase and synchronization-loss assertions passed",prepareV8DecodedPhaseSamples(phaseSamples));
     livePattern=prepareLiveV8Pattern();
     ESP_LOGI("rusEFI", "Starting physical GPTimer scheduler checks (no GPIO output)");

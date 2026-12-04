@@ -81,6 +81,8 @@ void portInitMicrosecondTimer() {
     ESP_ERROR_CHECK(gptimer_start(timer));
 }
 
+bool esp32s3SchedulerClockReady() {return timer!=nullptr;}
+
 uint64_t esp32s3SchedulerTicks() {
     return read_count();
 }

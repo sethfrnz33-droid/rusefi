@@ -27,3 +27,5 @@ struct LiveV8Pattern {
 LiveV8Pattern prepareLiveV8Pattern();
 void resetLiveV8Decoder();
 DecodedPhaseSample decodeLiveV8Tooth(int64_t timestampTicks);
+
+unsigned runPrimaryPhaseBench();
