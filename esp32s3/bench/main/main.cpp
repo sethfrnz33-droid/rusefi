@@ -13,6 +13,7 @@
 #include "esp_heap_caps.h"
 #include "../../decoder_host/decoder_checks.h"
 void resetBenchAlarmStats();
+void printBenchTickStats();
 uint32_t benchAlarmEntryLateTicks();
 uint32_t benchAlarmCount();
 uint32_t benchDispatchTicks(efitick_t now);
@@ -91,7 +92,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R18 N16R8 bench (level-3 GPTimer, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R19 N16R8 bench (core isolation, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
@@ -201,6 +202,7 @@ void bench(void*) {
     refreshHeap();
     stage = 8;publish();
     ESP_LOGI("rusEFI","Continuous timer entry max %.2f us | interrupts=%u",benchAlarmEntryLateTicks()/4.0,(unsigned)benchAlarmCount());
+    printBenchTickStats();
     ESP_LOGI("rusEFI","Wi-Fi load | polls=%u | mean=%.2f/s | minimum 1s window=%u | full windows=%u",(unsigned)pollDelta,pollDelta/60.0,(unsigned)(fullPollWindows?minPollsPerSecond:0),(unsigned)fullPollWindows);
     ESP_LOGI("rusEFI","CONTINUOUS PASS | events=%u | max=%.2f us | >5us=%u | >10us=%u | output polls=%u | math batches=%u",
         (unsigned)continuousCount,continuousLate/4.0,(unsigned)over5,(unsigned)over10,(unsigned)pollDelta,(unsigned)loadCount);

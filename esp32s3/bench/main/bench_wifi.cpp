@@ -6,6 +6,7 @@
 #include <unistd.h>
 #include <cstdint>
 #include "esp_wifi.h"
+#include "sdkconfig.h"
 #include "esp_event.h"
 #include "esp_netif.h"
 #include "esp_log.h"
@@ -18,7 +19,7 @@
 
 namespace {
 constexpr char signature[] = "rusEFI ESP32-S3 R12 bench";
-constexpr char version[] = "rusEFI ESP32-S3 R18 level-3 IRAM timing bench";
+constexpr char version[] = "rusEFI ESP32-S3 R19 core-isolation timing bench";
 constexpr char ssid[] = "rusEFI-S3";
 constexpr unsigned port = 29001, outputSize = 80;
 constexpr uint8_t page[] = {12,0,0,0};
@@ -144,6 +145,13 @@ void server(void*) {
 }
 uint32_t benchOutputPolls(){portENTER_CRITICAL(&pollMux);const auto count=outputPolls;portEXIT_CRITICAL(&pollMux);return count;}
 void startBenchWifi() {
+#if defined(CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_0) && defined(CONFIG_ESP_TIMER_ISR_AFFINITY_CPU0)
+    ESP_LOGI(tag,"Core affinity | Wi-Fi=0 | lwIP=%d | esp_timer task=%d | esp_timer ISR=0",
+        (int)CONFIG_LWIP_TCPIP_TASK_AFFINITY,(int)CONFIG_ESP_TIMER_TASK_AFFINITY);
+#else
+    ESP_LOGW(tag,"Wi-Fi or esp_timer ISR affinity is not core 0; apply configure_r19.py before comparing.");
+#endif
+    if(CONFIG_LWIP_TCPIP_TASK_AFFINITY!=0)ESP_LOGW(tag,"lwIP not pinned to core 0; apply configure_r19.py before comparing.");
     // Initialize NVS for PHY calibration; never erase existing NVS contents.
     ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(esp_netif_init());
