@@ -14,6 +14,8 @@
 struct EngineMathBenchConfig {
     struct { int rpm = 400; } cranking;
     bool overrideTriggerGaps = false;
+    float applyNonlinearBelowPulse = 0;
+    float injectorCorrectionPolynomial[4] = {};
     float displacement = 2.0f;
     unsigned cylindersCount = 4;
     firing_order_e firingOrder = FO_1_3_4_2;

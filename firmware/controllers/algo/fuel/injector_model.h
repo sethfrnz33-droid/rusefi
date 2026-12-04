@@ -46,6 +46,7 @@ private:
 	float m_smallPulseOffset = 0;
 };
 
+#ifndef RUSEFI_INJECTOR_MATH_BENCH
 class InjectorModelWithConfig : public InjectorModelBase {
 public:
 	InjectorModelWithConfig(const injector_s* const cfg);
@@ -93,3 +94,5 @@ private:
 	[[nodiscard]] injector_compensation_mode_e getInjectorCompensationMode() const final;
 	[[nodiscard]] float getFuelReferencePressure() const final;
 };
+
+#endif // RUSEFI_INJECTOR_MATH_BENCH

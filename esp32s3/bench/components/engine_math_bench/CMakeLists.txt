@@ -41,3 +41,9 @@ target_sources(${COMPONENT_LIB} PRIVATE ${DECODER_SOURCES})
 target_include_directories(${COMPONENT_LIB} BEFORE PRIVATE "${DECODER}")
 set_source_files_properties(${DECODER_SOURCES} PROPERTIES COMPILE_DEFINITIONS
     "RUSEFI_TRIGGER_BENCH;RUSEFI_RPM_BENCH;RUSEFI_DECODER_HOST;RUSEFI_WITH_DECODER_BENCH")
+
+# Compile the original injector base math, with only the production-dependent subclasses excluded.
+set(INJECTOR_SOURCES "${F}/controllers/algo/fuel/injector_model.cpp" "${S}/injector_checks.cpp")
+target_sources(${COMPONENT_LIB} PRIVATE ${INJECTOR_SOURCES})
+target_include_directories(${COMPONENT_LIB} PRIVATE "${F}/controllers/algo/fuel")
+set_source_files_properties(${INJECTOR_SOURCES} PROPERTIES COMPILE_DEFINITIONS "RUSEFI_INJECTOR_MATH_BENCH")

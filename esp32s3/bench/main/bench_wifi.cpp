@@ -17,11 +17,11 @@
 #include "lwip/tcp.h"
 
 namespace {
-constexpr char signature[] = "rusEFI ESP32-S3 R10 bench";
-constexpr char version[] = "rusEFI ESP32-S3 R10 read-only bench";
+constexpr char signature[] = "rusEFI ESP32-S3 R11 bench";
+constexpr char version[] = "rusEFI ESP32-S3 R11 read-only bench";
 constexpr char ssid[] = "rusEFI-S3";
-constexpr unsigned port = 29001, outputSize = 36;
-constexpr uint8_t page[] = {10,0,0,0};
+constexpr unsigned port = 29001, outputSize = 52;
+constexpr uint8_t page[] = {11,0,0,0};
 constexpr char tag[] = "TS-WiFi";
 uint32_t crc(const uint8_t* p, size_t n) {
     uint32_t v=0xffffffffu;
@@ -82,9 +82,9 @@ bool handle(int fd,const uint8_t* p,size_t n) {
         else if(n!=1) return reply(fd,0x80);
         if(off>outputSize || count>outputSize-off) return reply(fd,0x84);
         auto t=readBenchTelemetry();
-        const uint32_t fields[]={t.seconds,t.rpm,t.assertions,t.callbacks,t.lateTicks,t.internalHeap,t.psram,t.stage,requests.load()};
+        const uint32_t fields[]={t.seconds,t.rpm,t.assertions,t.callbacks,t.lateTicks,t.internalHeap,t.psram,t.stage,requests.load(),t.injectorChecks,t.pulseUs,t.stressCallbacks,t.stressLate};
         uint8_t out[outputSize];
-        for(unsigned i=0;i<9;i++) put32(out+4*i,fields[i]);
+        for(unsigned i=0;i<13;i++) put32(out+4*i,fields[i]);
         return reply(fd,0,out+off,count);
     }
     case 'R': case 'k': case 'K': {

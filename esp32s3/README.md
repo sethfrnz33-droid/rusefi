@@ -40,3 +40,7 @@ idf.py -B build-r9 -D SDKCONFIG=sdkconfig.r9 -p COM24 flash monitor
 ```
 
 After the bench completes, join the AP and run `python ts_smoke_test.py` before connecting TunerStudio, to check the actual TCP protocol and telemetry. Only one client is supported at a time.
+
+## R11 upstream injector math and scheduler stress
+
+R10 TunerStudio Wi-Fi connection was reported working on physical hardware. R11 builds the actual upstream InjectorModelBase, using bench-only input values and excluding production sensor/configuration subclasses; linear, Ford small-pulse and polynomial modes are tested (2760 assertions). It also queues 250 bursts of 32 memory-only events at a four-stroke V8 equivalent 12000 RPM event density (3200 events/s within each 10 ms burst; gaps between bursts). This is not a continuous engine load test or the production injection/ignition controller. No GPIO is driven. The R11 INI adds injector and stress telemetry; import the updated INI in a new project. Use the existing build-r9 commands; after flashing connect to rusEFI-S3, TCP 192.168.4.1:29001. R11 has not yet been built or tested on hardware. The smoke test requires stage 6 and checks the new output fields.

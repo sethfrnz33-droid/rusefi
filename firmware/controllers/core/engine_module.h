@@ -36,7 +36,12 @@
 
 #pragma once
 
+#ifdef RUSEFI_INJECTOR_MATH_BENCH
+#include <rusefi/rusefi_time_types.h>
+struct engine_configuration_s;
+#else
 #include "engine_configuration.h"
+#endif
 
 class EngineModule {
 public:

@@ -10,7 +10,9 @@
 #include "pch.h"
 
 #include "injector_model.h"
+#ifndef RUSEFI_INJECTOR_MATH_BENCH
 #include "fuel_computer.h"
+#endif
 
 void InjectorModelBase::prepare() {
 	float flowRatio = getInjectorFlowRatio();
@@ -28,6 +30,7 @@ void InjectorModelBase::prepare() {
 	}
 }
 
+#ifndef RUSEFI_INJECTOR_MATH_BENCH
 constexpr float convertToGramsPerSecond(float ccPerMinute) {
 	return ccPerMinute * (fuelDensity / 60.f);
 }
@@ -213,6 +216,8 @@ float InjectorModelWithConfig::getDeadtime() const {
 	);
 }
 
+#endif // RUSEFI_INJECTOR_MATH_BENCH
+
 //TODO: only used in the tests, refactor pending to InjectorModelWithConfig
 floatms_t InjectorModelBase::getInjectionDuration(float fuelMassGram) const {
 	if (fuelMassGram <= 0) {
@@ -226,6 +231,7 @@ floatms_t InjectorModelBase::getInjectionDuration(float fuelMassGram) const {
 	return baseDuration + m_deadtime;
 }
 
+#ifndef RUSEFI_INJECTOR_MATH_BENCH
 floatms_t InjectorModelWithConfig::getInjectionDuration(float fuelMassGram) const {
 	if (fuelMassGram <= 0) {
 		// If 0 mass, don't do any math, just skip the injection.
@@ -270,6 +276,8 @@ floatms_t InjectorModelWithConfig::getInjectionDuration(float fuelMassGram) cons
 	baseDuration =  getBaseDurationImpl(fuelMassGram * fuelMassCompensation);
 	return baseDuration + m_deadtime;
 }
+
+#endif // RUSEFI_INJECTOR_MATH_BENCH
 
 float InjectorModelBase::getFuelMassForDuration(floatms_t duration) const {
 	// Convert from ms -> grams
@@ -317,6 +325,7 @@ floatms_t InjectorModelBase::correctInjectionPolynomial(floatms_t baseDuration) 
 	return baseDuration + adder;
 }
 
+#ifndef RUSEFI_INJECTOR_MATH_BENCH
 InjectorModelWithConfig::InjectorModelWithConfig(const injector_s* const cfg)
 	: m_cfg(cfg)
 {
@@ -332,3 +341,5 @@ InjectorModelSecondary::InjectorModelSecondary()
 	: InjectorModelWithConfig(&engineConfiguration->injectorSecondary)
 {
 }
+
+#endif // RUSEFI_INJECTOR_MATH_BENCH
