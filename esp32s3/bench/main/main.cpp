@@ -455,7 +455,7 @@ void runContinuousV8Ramp(){
     };
     while(rampConsumed<rampCycles*rampTeethPerCycle||closed<16*rampPulses){
         collect();
-        efitick_t stamp;
+        efitick_t stamp=0;
         while(popLiveTooth(stamp)){
             const unsigned tooth=rampConsumed++;
             const auto sample=decodeLiveV8Tooth(stamp);
@@ -493,7 +493,8 @@ void runContinuousV8Ramp(){
                     plan.channel=m.cylinder+(ignition?8:0);
                     plan.width=efitick_t(std::llround((ignition?m.dwellMs:m.fuelMs)*4000.0));
                     double end=90.0*firing+(ignition?-double(m.advance):360.0);
-                    while(end<0)end+=720;while(end>=720)end-=720;
+                    while(end<0){end+=720;}
+                    while(end>=720){end-=720;}
                     plan.endPhase=720.0*(referenceCycle+plan.queued)+end;
                     if(plan.width<=0||plan.width>=720*ticksPerDegree)std::abort();
                     plan.prepared=true;
