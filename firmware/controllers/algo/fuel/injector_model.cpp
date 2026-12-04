@@ -8,6 +8,7 @@
  */
 
 #include "pch.h"
+#include <iterator>
 
 #include "injector_model.h"
 #ifndef RUSEFI_INJECTOR_MATH_BENCH
@@ -317,7 +318,7 @@ floatms_t InjectorModelBase::correctInjectionPolynomial(floatms_t baseDuration) 
 	float adder = 0;
 
 	// Add polynomial terms, starting with x^0
-	for (size_t i = 0; i < efi::size(is); i++) {
+	for (size_t i = 0; i < std::size(is); i++) {
 		adder += is[i] * xi;
 		xi *= baseDuration;
 	}
