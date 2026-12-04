@@ -2,6 +2,8 @@
 #include <atomic>
 #include <cstring>
 #include <cerrno>
+#include <cstdlib>
+#include <unistd.h>
 #include <cstdint>
 #include "esp_wifi.h"
 #include "esp_event.h"
@@ -137,7 +139,8 @@ void server(void*) {
 }
 }
 void startBenchWifi() {
-    // No stored network credentials or changes to NVS contents are required.
+    // Initialize NVS for PHY calibration; never erase existing NVS contents.
+    ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     esp_netif_t* ap=esp_netif_create_default_wifi_ap();
