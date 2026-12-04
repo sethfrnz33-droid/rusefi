@@ -226,6 +226,114 @@ void runDecodedV8Replay(){
     ESP_LOGI("rusEFI","DECODED V8 REPLAY PASS | references=%u | edges=%u | max edge late=%.2f us | max pulse error=%.2f us",
         replayReferences,(unsigned)(calcEdges-priorEdges),calcMaxLate/4.0,calcMaxWidthError/4.0);
 }
+// Hardware-timed synthetic teeth, delivered through a bounded single-core ring
+// to the original decoder in engine task context. No input or output GPIO.
+LiveV8Pattern livePattern{};
+constexpr unsigned liveRingSize=128,liveCycles=24;
+efitick_t liveRing[liveRingSize]{},liveOffsets[64]{};
+efitick_t liveStart=0,livePeriod=0;
+unsigned liveRead=0,liveWrite=0,liveTotal=0;
+bool liveFault=false;
+uint32_t liveToothLate=0,liveQueueHigh=0;
+efitick_t liveToothDeadline(unsigned index){
+    return liveStart+efitick_t(index/livePattern.count)*livePeriod+liveOffsets[index%livePattern.count];
+}
+void liveToothEvent(unsigned index){
+    const auto now=getTimeNowNt();
+    const auto late=now-liveToothDeadline(index);
+    if(late<0||index!=liveWrite||liveWrite-liveRead>=liveRingSize){liveFault=true;return;}
+    if(uint64_t(late)>liveToothLate)liveToothLate=uint32_t(late);
+    liveRing[liveWrite%liveRingSize]=now;
+    ++liveWrite;
+    if(liveWrite-liveRead>liveQueueHigh)liveQueueHigh=liveWrite-liveRead;
+    const auto next=index+1;
+    if(next<liveTotal&&!___engine.scheduler.schedule("live-tooth",nullptr,liveToothDeadline(next),action_s::make<liveToothEvent>(next)))liveFault=true;
+}
+bool popLiveTooth(efitick_t& timestamp){
+    chibios_rt::CriticalSectionLocker lock;
+    if(liveFault)std::abort();
+    if(liveRead==liveWrite)return false;
+    timestamp=liveRing[liveRead%liveRingSize];++liveRead;
+    return true;
+}
+// A full future engine cycle is planned from a newly decoded reference.
+// Deliberately allow ample queue lead for the task's 10 ms RTOS tick.
+// This is not tooth-by-tooth correction of previously queued edges.
+void enqueueLiveCalculatedCycle(const DecodedPhaseSample& sample,unsigned step){
+    if(!sample.ready()||!std::isfinite(sample.rpm)||!std::isfinite(sample.phase)||sample.phase<0||sample.phase>=720)std::abort();
+    const unsigned rpm=std::clamp(static_cast<unsigned>(std::lround(sample.rpm)),1000u,12000u);
+    const double ticksPerDegree=240000000.0/(360.0*sample.rpm);
+    const double origin=2160.0-double(sample.phase);
+    TimedAction actions[32]{};
+    for(unsigned i=0;i<8;i++){
+        const auto m=v8CalculatedPulse(i,rpm,step);
+        const double tdc=origin+90.0*i;
+        const auto fuelEnd=sample.timestampTicks+efitick_t(std::llround((tdc+360.0)*ticksPerDegree));
+        const auto sparkEnd=sample.timestampTicks+efitick_t(std::llround((tdc-m.advance)*ticksPerDegree));
+        const auto fuelWidth=efitick_t(std::llround(m.fuelMs*4000.0));
+        const auto dwellWidth=efitick_t(std::llround(m.dwellMs*4000.0));
+        if(fuelWidth<=0||dwellWidth<=0||fuelWidth>=720*ticksPerDegree||dwellWidth>=720*ticksPerDegree)std::abort();
+        const unsigned f=m.cylinder*2,s=(8+m.cylinder)*2;
+        calcDue[f]=fuelEnd-fuelWidth;calcDue[f+1]=fuelEnd;
+        calcDue[s]=sparkEnd-dwellWidth;calcDue[s+1]=sparkEnd;
+    }
+    const auto now=getTimeNowNt();
+    for(unsigned i=0;i<32;i++){
+        if(calcDue[i]<now+US2NT(1000))std::abort();
+        actions[i]={calcDue[i],action_s::make<calcEdge>(i)};
+    }
+    if(!___engine.scheduler.scheduleTogether("live-calculated",actions,32))std::abort();
+}
+void runLiveV8Bench(){
+    const unsigned firstEdges=calcEdges;
+    calcMaxLate=0;calcMaxWidthError=0;
+    unsigned totalTeeth=0,totalCycles=0;
+    float maxRpmError=0;
+    uint32_t worstToothLate=0,peakQueue=0;
+    for(unsigned nominal:{1000u,6000u,12000u}){
+        resetLiveV8Decoder();
+        liveRead=0;liveWrite=0;liveFault=false;liveToothLate=0;liveQueueHigh=0;
+        livePeriod=480000000LL/nominal;
+        for(unsigned i=0;i<livePattern.count;i++)
+            liveOffsets[i]=efitick_t(std::llround(double(livePeriod)*livePattern.fractions[i]));
+        liveTotal=liveCycles*livePattern.count;
+        liveStart=getTimeNowNt()+US2NT(5000);
+        const unsigned before=calcEdges;
+        unsigned consumed=0,batches=0;
+        if(!___engine.scheduler.schedule("live-tooth",nullptr,liveToothDeadline(0),action_s::make<liveToothEvent>(0u)))std::abort();
+        const auto began=esp_timer_get_time();
+        while(consumed<liveTotal||readLocal(calcEdges)<before+96){
+            efitick_t timestamp;
+            while(popLiveTooth(timestamp)){
+                ++consumed;
+                const auto sample=decodeLiveV8Tooth(timestamp);
+                if(consumed<4*livePattern.count)continue;
+                if(!sample.ready()||!std::isfinite(sample.rpm))std::abort();
+                const float error=100.0f*std::fabs(sample.rpm-float(nominal))/float(nominal);
+                if(error>5.0f)std::abort();
+                maxRpmError=std::max(maxRpmError,error);
+                // Use the newest decoded tooth when the previous batch is drained.
+                // At most one outstanding 32-edge batch plus one tooth in the pool.
+                if(batches<3&&readLocal(calcEdges)==before+batches*32){
+                    enqueueLiveCalculatedCycle(sample,totalCycles);
+                    ++batches;++totalCycles;
+                }
+            }
+            if(readLocal(liveFault)||readLocal(calcFault)||esp_timer_get_time()-began>6000000)std::abort();
+            if(consumed<liveTotal||readLocal(calcEdges)<before+96)vTaskDelay(1);
+        }
+        {chibios_rt::CriticalSectionLocker lock;
+         if(consumed!=liveTotal||liveWrite!=liveTotal||liveRead!=liveWrite||batches!=3||
+            calcEdges!=before+96||calcActive||v8Fault||v8Shadow[0]||v8Shadow[1])std::abort();}
+        totalTeeth+=consumed;
+        worstToothLate=std::max(worstToothLate,liveToothLate);
+        peakQueue=std::max(peakQueue,liveQueueHigh);
+        ESP_LOGI("rusEFI","LIVE V8 CASE PASS | RPM=%u | teeth=%u | calculated edges=96",nominal,consumed);
+    }
+    ESP_LOGI("rusEFI","LIVE V8 PASS | teeth=%u | batches=%u | edges=%u | max RPM error=%.3f%% | tooth late=%.2f us | output late=%.2f us | pulse error=%.2f us | queue peak=%u",
+        totalTeeth,totalCycles,(unsigned)(calcEdges-firstEdges),double(maxRpmError),
+        worstToothLate/4.0,calcMaxLate/4.0,calcMaxWidthError/4.0,peakQueue);
+}
 void stressEvent(unsigned index) {
     const auto now=getTimeNowNt();
     const auto delta=now-stressDeadlines[index];
@@ -248,7 +356,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R23 N16R8 bench (decoded phase replay, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R24 N16R8 bench (live synthetic tooth decoding, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
@@ -274,6 +382,7 @@ void bench(void*) {
     sampleRpm = decoderBenchLastRpm();
     ESP_LOGI("rusEFI", "%u synthetic runtime decoder + RPM checks passed", decoderChecks);
     ESP_LOGI("rusEFI","%u decoded phase and synchronization-loss assertions passed",prepareV8DecodedPhaseSamples(phaseSamples));
+    livePattern=prepareLiveV8Pattern();
     ESP_LOGI("rusEFI", "Starting physical GPTimer scheduler checks (no GPIO output)");
     stage = 5;publish();
     // Check representative functions at runtime rather than silently assuming placement.
@@ -370,6 +479,7 @@ void bench(void*) {
     runV8RoutingBench();
     runCalculatedV8Bench();
     runDecodedV8Replay();
+    runLiveV8Bench();
     stage = 8;publish();
     for (;;) {
         refreshHeap();publish();

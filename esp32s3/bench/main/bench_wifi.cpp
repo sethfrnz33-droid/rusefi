@@ -19,7 +19,7 @@
 
 namespace {
 constexpr char signature[] = "rusEFI ESP32-S3 R12 bench";
-constexpr char version[] = "rusEFI ESP32-S3 R23 decoded V8 phase replay bench";
+constexpr char version[] = "rusEFI ESP32-S3 R24 live synthetic tooth bench";
 constexpr char ssid[] = "rusEFI-S3";
 constexpr unsigned port = 29001, outputSize = 80;
 constexpr uint8_t page[] = {12,0,0,0};

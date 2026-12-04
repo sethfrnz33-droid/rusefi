@@ -198,6 +198,66 @@ unsigned prepareV8DecodedPhaseSamples(DecodedPhaseSample (&samples)[decoderPhase
     clockTicks=-1;
     return checks;
 }
+namespace {
+struct LiveDecoderFixture {
+    Config cfg{{trigger_type_e::TT_TOOTHED_WHEEL,24,1}};
+    TriggerDecoderBase decoder{"live synthetic"};
+    TriggerFormDetails details{};
+    InstantRpmCalculator calc;
+    Listener listener;
+    bool prepared=false;
+};
+LiveDecoderFixture& liveFixture(){static LiveDecoderFixture f;return f;}
+}
+LiveV8Pattern prepareLiveV8Pattern(){
+    clockTicks=0;
+    auto& f=liveFixture();
+    auto& shape=getTriggerCentral()->triggerShape;
+    initializeSkippedToothTrigger(&shape,24,1,FOUR_STROKE_CAM_SENSOR,SyncEdge::RiseOnly);
+    shape.initializeSyncPoint(f.decoder,f.cfg);
+    if(shape.shapeDefinitionError||shape.needsDisambiguation()||shape.getLength()>PWM_PHASE_MAX_COUNT)std::abort();
+    getTriggerCentral()->engineCycleEventCount=shape.getLength();
+    f.details.prepareEventAngles(&shape);
+    f.decoder.resetState();
+    LiveV8Pattern result{};
+    for(unsigned j=0;j<shape.getSize();j++){
+        if(!needEvent(j,shape.wave,0))continue;
+        const auto signal=shape.wave.getChannelState(0,j)==TriggerValue::RISE?SHAFT_PRIMARY_RISING:SHAFT_PRIMARY_FALLING;
+        if(!isUsefulSignal(signal,shape))continue;
+        if(signal!=SHAFT_PRIMARY_RISING||result.count>=64)std::abort();
+        const auto fraction=shape.wave.getSwitchTime(j);
+        if(!std::isfinite(fraction)||fraction<0||fraction>1||
+           (result.count&&fraction<=result.fractions[result.count-1]))std::abort();
+        result.fractions[result.count++]=fraction;
+    }
+    if(result.count!=23)std::abort();
+    f.prepared=true;
+    clockTicks=-1;
+    return result;
+}
+void resetLiveV8Decoder(){
+    auto& f=liveFixture();
+    if(!f.prepared||clockTicks!=-1)std::abort();
+    f.decoder.resetState();
+    f.calc=InstantRpmCalculator{};
+    f.listener=Listener{};
+}
+DecodedPhaseSample decodeLiveV8Tooth(int64_t timestampTicks){
+    auto& f=liveFixture();
+    auto& shape=getTriggerCentral()->triggerShape;
+    if(!f.prepared||clockTicks!=-1)std::abort();
+    DecodedPhaseSample out{timestampTicks,0,0,false,false};
+    const auto result=f.decoder.decodeTriggerEvent("live-tooth",shape,&f.listener,f.cfg,SHAFT_PRIMARY_RISING,timestampTicks);
+    if(!result||!f.decoder.getShaftSynchronized())return out;
+    const auto idx=result.Value.CurrentIndex;
+    if(idx>=shape.getLength())std::abort();
+    f.calc.updateInstantRpm(idx,shape,&f.details,idx,timestampTicks);
+    out.rpm=f.calc.getInstantRpm();
+    out.phase=f.details.eventAngles[idx];
+    out.synchronized=true;
+    out.fullCycle=!shape.needsDisambiguation();
+    return out;
+}
 #ifndef RUSEFI_WITH_DECODER_BENCH
 int main(){runDecoderBench();}
 #endif

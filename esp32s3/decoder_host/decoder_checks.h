@@ -17,3 +17,13 @@ struct DecodedPhaseSample {
 };
 constexpr unsigned decoderPhaseCases=12;
 unsigned prepareV8DecodedPhaseSamples(DecodedPhaseSample (&samples)[decoderPhaseCases]);
+
+// Live synthetic input fixture: preparation precedes the physical-clock switch.
+// Fractions describe the upstream 24-1 cam-speed waveform, not a real pinout.
+struct LiveV8Pattern {
+    unsigned count=0;
+    float fractions[64]{};
+};
+LiveV8Pattern prepareLiveV8Pattern();
+void resetLiveV8Decoder();
+DecodedPhaseSample decodeLiveV8Tooth(int64_t timestampTicks);
