@@ -91,7 +91,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R17 N16R8 bench (R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R18 N16R8 bench (level-3 GPTimer, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();

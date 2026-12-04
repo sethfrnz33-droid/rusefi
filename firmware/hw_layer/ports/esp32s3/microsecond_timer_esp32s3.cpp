@@ -43,8 +43,9 @@ void portInitMicrosecondTimer() {
     gptimer_config_t config{};
     config.clk_src = GPTIMER_CLK_SRC_DEFAULT;
     config.direction = GPTIMER_COUNT_UP;
-    // Restore the R12 driver-selected priority for comparison.
-    config.intr_priority = 0;
+    // R18: isolate interrupt priority now that the scheduler lives in IRAM.
+    // Keep the R17 early wake and all actual event deadlines unchanged.
+    config.intr_priority = 3;
     config.resolution_hz = rusefi_esp32s3::tick_hz;
     ESP_ERROR_CHECK(gptimer_new_timer(&config, &timer));
     uint32_t actual = 0;
