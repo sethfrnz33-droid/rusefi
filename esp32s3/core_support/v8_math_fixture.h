@@ -2,6 +2,7 @@
 // Synthetic inputs for the original calculation methods only. No live ECU tune.
 #include <rusefi/scaled_channel.h>
 #include "efi_interpolation.h"
+#include <rusefi/interpolation.h>
 using temperature_t = float;
 extern float v8FixtureAfrAdder;
 extern float v8FixtureBattery;

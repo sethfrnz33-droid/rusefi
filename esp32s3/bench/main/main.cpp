@@ -241,7 +241,6 @@ void bench(void*) {
     if(readLocal(continuousError) || readLocal(continuousCount)!=continuousTotal)std::abort();
     pollDelta = benchOutputPolls()-startPolls;
     refreshHeap();
-    stage = 8;publish();
     ESP_LOGI("rusEFI","Continuous timer entry max %.2f us | interrupts=%u",benchAlarmEntryLateTicks()/4.0,(unsigned)benchAlarmCount());
     printBenchTickStats();
     ESP_LOGI("rusEFI","Wi-Fi load | polls=%u | mean=%.2f/s | minimum 1s window=%u | full windows=%u",(unsigned)pollDelta,pollDelta/60.0,(unsigned)(fullPollWindows?minPollsPerSecond:0),(unsigned)fullPollWindows);
@@ -250,6 +249,7 @@ void bench(void*) {
     const auto continuousEntry=benchAlarmEntryLateTicks();
     const auto continuousIrqs=benchAlarmCount();
     runV8RoutingBench();
+    stage = 8;publish();
     for (;;) {
         refreshHeap();publish();
         ESP_LOGI("rusEFI", "BENCH PASS | callbacks=%u | max lateness=%.2f us | free internal heap=%u | free PSRAM=%u",
