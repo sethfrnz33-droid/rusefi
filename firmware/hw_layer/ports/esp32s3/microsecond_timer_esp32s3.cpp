@@ -8,10 +8,10 @@
 #include <cstdlib>
 #include "esp_attr.h"
 #include "esp_cpu.h"
-#include "esp_freertos_hooks.h"
-#include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "esp_freertos_hooks.h"
+#include "esp_log.h"
 #include "sdkconfig.h"
 
 namespace {
