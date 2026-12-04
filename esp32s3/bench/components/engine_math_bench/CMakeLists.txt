@@ -47,3 +47,11 @@ set(INJECTOR_SOURCES "${F}/controllers/algo/fuel/injector_model.cpp" "${S}/injec
 target_sources(${COMPONENT_LIB} PRIVATE ${INJECTOR_SOURCES})
 target_include_directories(${COMPONENT_LIB} PRIVATE "${F}/controllers/algo/fuel")
 set_source_files_properties(${INJECTOR_SOURCES} PROPERTIES COMPILE_DEFINITIONS "RUSEFI_INJECTOR_MATH_BENCH")
+
+# Original fuel computer base and original dwell methods, with explicit bench fixtures.
+set(V8_FUEL "${F}/controllers/algo/fuel/fuel_computer.cpp")
+set(V8_DWELL "${F}/controllers/algo/ignition/ignition_state.cpp")
+target_sources(${COMPONENT_LIB} PRIVATE "${V8_FUEL}" "${V8_DWELL}" "${S}/v8_math_checks.cpp")
+target_include_directories(${COMPONENT_LIB} PRIVATE "${F}/controllers/algo/ignition")
+set_source_files_properties("${V8_FUEL}" PROPERTIES COMPILE_DEFINITIONS "RUSEFI_V8_MATH_BENCH")
+set_source_files_properties("${V8_DWELL}" PROPERTIES COMPILE_DEFINITIONS "RUSEFI_V8_MATH_BENCH;RUSEFI_V8_DWELL_SOURCE")

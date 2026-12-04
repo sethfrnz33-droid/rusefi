@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "injector_model.h"
 #include "injector_checks.h"
+#include "v8_math_checks.h"
 #include "speed_density_base.h"
 #include "efi_interpolation.h"
 namespace {
@@ -77,7 +78,9 @@ uint32_t runInjectorLoadStep(unsigned step){
         const float lambda=interpolateClamped(30,1.0f,120,0.85f,map);
         inj.lag=interpolateClamped(10,1.5f,14,0.8f,12.0f+float(step%3));
         inj.prepare();
-        result=inj.getInjectionDuration(air/(14.7f*lambda));
+        result=inj.getInjectionDuration(v8CycleFuel(air,12000,map,lambda));
+        const float dwellMs=v8Dwell(12000,12.0f+float(step%3));
+        if(!std::isfinite(dwellMs)||dwellMs<=0)std::abort();
         if(!std::isfinite(result)||result<=0)std::abort();
     }
     return static_cast<uint32_t>(std::lround(result*1000));

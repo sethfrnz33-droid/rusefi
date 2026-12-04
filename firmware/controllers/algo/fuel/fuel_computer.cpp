@@ -9,6 +9,10 @@
 
 #include "pch.h"
 
+#ifdef RUSEFI_V8_MATH_BENCH
+#include "v8_math_fixture.h"
+#include "fuel_computer.h"
+#else
 #include "engine_configuration.h"
 #include "sensor.h"
 #include "error_handling.h"
@@ -16,8 +20,9 @@
 #include "table_helper.h"
 #include "fuel_math.h"
 #include "fuel_computer.h"
+#endif
 
-#if EFI_ENGINE_CONTROL
+#if EFI_ENGINE_CONTROL || defined(RUSEFI_V8_MATH_BENCH)
 
 mass_t FuelComputerBase::getCycleFuel(mass_t airmass, float rpm, float load) {
 	load = getTargetLambdaLoadAxis(load);
@@ -26,7 +31,11 @@ mass_t FuelComputerBase::getCycleFuel(mass_t airmass, float rpm, float load) {
 	float lambda = getTargetLambda(rpm, load);
 	float afr = stoich * lambda;
 	// Time at WOT changes the AFR target, including the published lambda used by STFT.
+	#ifdef RUSEFI_V8_MATH_BENCH
+	float adjustedAfr = afr + v8FixtureAfrAdder;
+	#else
 	float adjustedAfr = afr + engine->module<WotEnrichment>().unmock().getAfrAdder();
+	#endif
 	if (std::isfinite(adjustedAfr) && adjustedAfr > 0) {
 		afr = adjustedAfr;
 		lambda = afr / stoich;
@@ -40,6 +49,7 @@ mass_t FuelComputerBase::getCycleFuel(mass_t airmass, float rpm, float load) {
 	return airmass / afr;
 }
 
+#ifndef RUSEFI_V8_MATH_BENCH
 float FuelComputer::getStoichiometricRatio() const {
 	float primary = engineConfiguration->stoichRatioPrimary;
 
@@ -110,4 +120,5 @@ float IFuelComputer::getLoadOverride(float defaultLoad, load_override_e override
 	}
 }
 
-#endif // EFI_ENGINE_CONTROL
+#endif // production configuration-dependent implementation
+#endif // EFI_ENGINE_CONTROL or bench

@@ -19,7 +19,7 @@
 
 namespace {
 constexpr char signature[] = "rusEFI ESP32-S3 R12 bench";
-constexpr char version[] = "rusEFI ESP32-S3 R19 core-isolation timing bench";
+constexpr char version[] = "rusEFI ESP32-S3 R20 dual TLE8888 logical bench";
 constexpr char ssid[] = "rusEFI-S3";
 constexpr unsigned port = 29001, outputSize = 80;
 constexpr uint8_t page[] = {12,0,0,0};

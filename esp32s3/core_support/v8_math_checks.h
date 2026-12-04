@@ -1,0 +1,5 @@
+#pragma once
+#include <cstdint>
+unsigned runV8MathChecks();
+float v8CycleFuel(float air,float rpm,float map,float lambda);
+float v8Dwell(float rpm,float battery);

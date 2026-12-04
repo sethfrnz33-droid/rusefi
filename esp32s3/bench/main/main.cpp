@@ -6,6 +6,8 @@
 #include "os_util.h"
 #include "bench_wifi.h"
 #include "../../core_support/injector_checks.h"
+#include "../../core_support/v8_math_checks.h"
+#include "v8_tle8888_map.h"
 #include "esp_timer.h"
 #include "../../core_support/core_checks.h"
 #include "../../core_support/trigger_checks.h"
@@ -70,6 +72,44 @@ void continuousEvent(unsigned index) {
         continuousError = true;
     continuousCount = continuousCount+1;
 }
+// Additional memory-only output routing test. 16 independent on/off channels.
+// Channel pair timings are synthetic; no actuator registers or GPIO are written.
+uint8_t v8Shadow[2]{};
+unsigned v8Edges=0;
+bool v8Fault=false;
+void v8LogicalEdge(unsigned encoded){
+    const unsigned cylinder=(encoded>>2)&7u;
+    const bool ignition=(encoded&2u)!=0,on=(encoded&1u)!=0;
+    const auto c=v8DirectChannel(cylinder,ignition);
+    const uint8_t mask=uint8_t(1u<<(c.input-1));
+    if(bool(v8Shadow[c.chip]&mask)==on)v8Fault=true;
+    if(on)v8Shadow[c.chip]|=mask;else v8Shadow[c.chip]&=uint8_t(~mask);
+    ++v8Edges;
+}
+void runV8RoutingBench(){
+    auto& scheduler=___engine.scheduler;
+    constexpr unsigned order[]={0,7,6,1,5,4,3,2}; // synthetic LS-style fixture, not default tune
+    for(unsigned cycle=0;cycle<100;cycle++){
+        const auto start=getTimeNowNt()+US2NT(3000);
+        TimedAction actions[32]{};
+        unsigned n=0;
+        for(unsigned i=0;i<8;i++){
+            const unsigned cyl=order[i];
+            for(unsigned kind=0;kind<2;kind++){
+                const unsigned code=(cyl<<2)|(kind<<1);
+                const unsigned offset=i*900+kind*150;
+                actions[n++]={start+US2NT(offset),action_s::make<v8LogicalEdge>(code|1u)};
+                actions[n++]={start+US2NT(offset+1800+kind*250),action_s::make<v8LogicalEdge>(code)};
+            }
+        }
+        if(!scheduler.scheduleTogether("v8-logical",actions,n))std::abort();
+        const auto began=xTaskGetTickCount();
+        while(readLocal(v8Edges)<(cycle+1)*32 && xTaskGetTickCount()-began<pdMS_TO_TICKS(1000))vTaskDelay(1);
+        {chibios_rt::CriticalSectionLocker lock;
+         if(v8Edges!=(cycle+1)*32 || v8Fault || v8Shadow[0] || v8Shadow[1])std::abort();}
+    }
+    ESP_LOGI("rusEFI","DUAL TLE8888 LOGICAL PASS | edges=%u | channels=16 | outputs off",v8Edges);
+}
 void stressEvent(unsigned index) {
     const auto now=getTimeNowNt();
     const auto delta=now-stressDeadlines[index];
@@ -92,7 +132,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R19 N16R8 bench (core isolation, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R20 N16R8 bench (dual TLE8888 logical V8, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
@@ -100,6 +140,7 @@ void bench(void*) {
     ESP_LOGI("rusEFI", "%u original engine calculation checks passed", mathChecks);
     injectorChecks = runInjectorBench();
     pulseUs = injectorBenchPulseUs();
+    ESP_LOGI("rusEFI","%u original fuel computer and dwell assertions passed",runV8MathChecks());
     ESP_LOGI("rusEFI", "%u upstream injector math assertions passed; example pulse %u us", (unsigned)injectorChecks, (unsigned)pulseUs);
     stage = 2;publish();
     ESP_LOGI("rusEFI", "Starting trigger waveform checks");
@@ -206,13 +247,16 @@ void bench(void*) {
     ESP_LOGI("rusEFI","Wi-Fi load | polls=%u | mean=%.2f/s | minimum 1s window=%u | full windows=%u",(unsigned)pollDelta,pollDelta/60.0,(unsigned)(fullPollWindows?minPollsPerSecond:0),(unsigned)fullPollWindows);
     ESP_LOGI("rusEFI","CONTINUOUS PASS | events=%u | max=%.2f us | >5us=%u | >10us=%u | output polls=%u | math batches=%u",
         (unsigned)continuousCount,continuousLate/4.0,(unsigned)over5,(unsigned)over10,(unsigned)pollDelta,(unsigned)loadCount);
+    const auto continuousEntry=benchAlarmEntryLateTicks();
+    const auto continuousIrqs=benchAlarmCount();
+    runV8RoutingBench();
     for (;;) {
         refreshHeap();publish();
         ESP_LOGI("rusEFI", "BENCH PASS | callbacks=%u | max lateness=%.2f us | free internal heap=%u | free PSRAM=%u",
             callbacks, max_late / 4.0,
             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
         ESP_LOGI("rusEFI","CONTINUOUS | events=%u | max=%.2f us | >5us=%u | >10us=%u | polls=%u",(unsigned)continuousCount,continuousLate/4.0,(unsigned)over5,(unsigned)over10,(unsigned)pollDelta);
-        ESP_LOGI("rusEFI","TIMER ENTRY | max=%.2f us | interrupts=%u | worst event dispatch ticks=%u",benchAlarmEntryLateTicks()/4.0,(unsigned)benchAlarmCount(),(unsigned)continuousDispatch);
+        ESP_LOGI("rusEFI","TIMER ENTRY | max=%.2f us | interrupts=%u | worst event dispatch ticks=%u",continuousEntry/4.0,(unsigned)continuousIrqs,(unsigned)continuousDispatch);
         ESP_LOGI("rusEFI","WI-FI LOAD | mean=%.2f/s | minimum 1s window=%u",pollDelta/60.0,(unsigned)(fullPollWindows?minPollsPerSecond:0));
         vTaskDelay(pdMS_TO_TICKS(5000));
     }

@@ -20,6 +20,10 @@
 
 #include "pch.h"
 
+#ifdef RUSEFI_V8_MATH_BENCH
+#include "v8_math_fixture.h"
+#include "ignition_state.h"
+#else
 #include "idle_thread.h"
 #include "launch_control.h"
 #include "gppwm_channel.h"
@@ -347,6 +351,10 @@ void initIgnitionAdvanceControl() {
 	tcSparkSkipTable.initTable(engineConfiguration->tractionControlIgnitionSkip, engineConfiguration->tractionControlSlipBins, engineConfiguration->tractionControlSpeedBins);
 }
 
+#endif // EFI_ENGINE_CONTROL (production advance and engine integration)
+#endif // !RUSEFI_V8_MATH_BENCH
+
+#if EFI_ENGINE_CONTROL || defined(RUSEFI_V8_MATH_BENCH)
 /**
  * @return Spark dwell time, in milliseconds. 0 if tables are not ready.
  */
@@ -359,7 +367,11 @@ floatms_t IgnitionState::getSparkDwell(float rpm, bool isCranking) {
 		// Duty mode: dwell = duty% × (engine cycle duration / sparks per cycle).
 		// Exact inverse of getCoilDutyCycle() — gives the dwell that produces the
 		// requested duty on the coil output pin (e.g. 50% for Ford TFI modules).
+		#ifdef RUSEFI_V8_MATH_BENCH
+		float intervalMs = 120000.0f / rpm; // fixture: four-stroke, individual coils
+		#else
 		float intervalMs = getEngineCycleDuration(rpm) / getNumberOfSparks(getCurrentIgnitionMode());
+		#endif
 		baseDwell = engineConfiguration->dwellDutyPercent / 100.0f * intervalMs;
 		dwellVoltageCorrection = 1.0f;
 		dwellMs = baseDwell;
@@ -398,6 +410,7 @@ floatms_t IgnitionState::getDwell() const {
 	return sparkDwell;
 }
 
+#ifndef RUSEFI_V8_MATH_BENCH
   angle_t IgnitionState::getTrailingSparkAngle(const float rpm, const float engineLoad){
 	if (std::isnan(engineLoad)) {
 		// default value from: https://github.com/rusefi/rusefi/commit/86683afca22ed1a8af8fd5ac9231442e2124646e#diff-6e80cdd8c55add68105618ad9e8954170a47f59814201dadd2b888509d6b2e39R176
@@ -440,4 +453,5 @@ angle_t IgnitionState::getInterpolatedIgnitionTrim(
 	);
 }
 
+#endif // production-only trailing spark and table integration
 #endif // EFI_ENGINE_CONTROL
