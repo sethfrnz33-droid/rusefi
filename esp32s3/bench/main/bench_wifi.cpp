@@ -1,5 +1,5 @@
 #include "bench_wifi.h"
-#include <atomic>
+
 #include <cstring>
 #include <cerrno>
 #include <cstdlib>
@@ -18,7 +18,7 @@
 
 namespace {
 constexpr char signature[] = "rusEFI ESP32-S3 R12 bench";
-constexpr char version[] = "rusEFI ESP32-S3 R13 timing bench";
+constexpr char version[] = "rusEFI ESP32-S3 R15 isolated telemetry bench";
 constexpr char ssid[] = "rusEFI-S3";
 constexpr unsigned port = 29001, outputSize = 80;
 constexpr uint8_t page[] = {12,0,0,0};
@@ -67,7 +67,8 @@ bool reply(int fd,uint8_t status,const uint8_t* data=nullptr,size_t n=0) {
 bool stringReply(int fd,const char* s) {
     return reply(fd,0,reinterpret_cast<const uint8_t*>(s),strlen(s)+1);
 }
-std::atomic<uint32_t> requests{0},outputPolls{0};
+uint32_t requests=0,outputPolls=0;
+portMUX_TYPE pollMux=portMUX_INITIALIZER_UNLOCKED;
 bool handle(int fd,const uint8_t* p,size_t n) {
     ++requests;
     switch(p[0]) {
@@ -81,9 +82,11 @@ bool handle(int fd,const uint8_t* p,size_t n) {
         if(p[0]=='O' && n==5) { off=le16(p+1);count=le16(p+3); }
         else if(n!=1) return reply(fd,0x80);
         if(off>outputSize || count>outputSize-off) return reply(fd,0x84);
-        outputPolls.fetch_add(1,std::memory_order_relaxed);
+        portENTER_CRITICAL(&pollMux);
+        ++outputPolls;
+        portEXIT_CRITICAL(&pollMux);
         auto t=readBenchTelemetry();
-        const uint32_t fields[]={t.seconds,t.rpm,t.assertions,t.callbacks,t.lateTicks,t.internalHeap,t.psram,t.stage,requests.load(),t.injectorChecks,t.pulseUs,t.stressCallbacks,t.stressLate,t.continuousCount,t.continuousLate,t.over5,t.over10,t.loadCount,t.pollDelta,t.loadPulse};
+        const uint32_t fields[]={t.seconds,t.rpm,t.assertions,t.callbacks,t.lateTicks,t.internalHeap,t.psram,t.stage,requests,t.injectorChecks,t.pulseUs,t.stressCallbacks,t.stressLate,t.continuousCount,t.continuousLate,t.over5,t.over10,t.loadCount,t.pollDelta,t.loadPulse};
         uint8_t out[outputSize];
         for(unsigned i=0;i<20;i++) put32(out+4*i,fields[i]);
         return reply(fd,0,out+off,count);
@@ -139,7 +142,7 @@ void server(void*) {
     }
 }
 }
-uint32_t benchOutputPolls(){return outputPolls.load(std::memory_order_relaxed);}
+uint32_t benchOutputPolls(){portENTER_CRITICAL(&pollMux);const auto count=outputPolls;portEXIT_CRITICAL(&pollMux);return count;}
 void startBenchWifi() {
     // Initialize NVS for PHY calibration; never erase existing NVS contents.
     ESP_ERROR_CHECK(nvs_flash_init());

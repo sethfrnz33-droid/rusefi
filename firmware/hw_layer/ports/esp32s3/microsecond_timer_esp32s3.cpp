@@ -6,25 +6,23 @@
 #include "driver/gptimer.h"
 #include "esp_err.h"
 #include <cstdlib>
-#include <atomic>
 #include "esp_attr.h"
 
 namespace {
 gptimer_handle_t timer = nullptr;
-std::atomic<uint32_t> maxEntryLate{0}, alarmCalls{0};
+uint32_t maxEntryLate=0, alarmCalls=0;
 // Accessed only from the engine core while the scheduler runs.
 uint64_t entryCount=0;
 bool inAlarm=false;
-// ESP-IDF builds with -mdisable-hardware-atomics; do not require lock-free RMW.
-// The ISR is the sole writer during each measurement; task resets occur between tests.
+// Timer statistics are core-1-only: ISR writes, task reads/resets after the queue drains.
 
 // The production scheduler callback graph is not yet verified IRAM-safe.
 // Do not enable cache-disabled callback execution with this implementation.
 bool IRAM_ATTR on_alarm(gptimer_handle_t, const gptimer_alarm_event_data_t* edata, void*) {
     // ESP-IDF snapshots the hardware count inside the driver ISR, before our callback.
     const auto delta=edata->count_value>=edata->alarm_value?edata->count_value-edata->alarm_value:0;
-    if(delta>maxEntryLate.load(std::memory_order_relaxed))maxEntryLate.store(static_cast<uint32_t>(delta),std::memory_order_relaxed);
-    alarmCalls.store(alarmCalls.load(std::memory_order_relaxed)+1,std::memory_order_relaxed);
+    if(delta>maxEntryLate)maxEntryLate=static_cast<uint32_t>(delta);
+    ++alarmCalls;
     entryCount=edata->count_value;
     inAlarm=true;
     portMicrosecondTimerCallback();
@@ -77,9 +75,9 @@ void portSetHardwareSchedulerTimer(efitick_t nowNt, efitick_t setTimeNt) {
 }
 
 // Bench-only ISR diagnostics; reset between tests when the queue is empty.
-void resetBenchAlarmStats(){maxEntryLate.store(0,std::memory_order_relaxed);alarmCalls.store(0,std::memory_order_relaxed);}
-uint32_t benchAlarmEntryLateTicks(){return maxEntryLate.load(std::memory_order_relaxed);}
-uint32_t benchAlarmCount(){return alarmCalls.load(std::memory_order_relaxed);}
+void resetBenchAlarmStats(){maxEntryLate=0;alarmCalls=0;}
+uint32_t benchAlarmEntryLateTicks(){return maxEntryLate;}
+uint32_t benchAlarmCount(){return alarmCalls;}
 
 // UINT32_MAX denotes an action executed outside the alarm callback.
 uint32_t benchDispatchTicks(efitick_t now){return inAlarm && uint64_t(now)>=entryCount ? uint32_t(uint64_t(now)-entryCount) : UINT32_MAX;}
