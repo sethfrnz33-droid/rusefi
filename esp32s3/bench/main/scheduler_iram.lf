@@ -1,0 +1,12 @@
+# ESP-IDF 5.3.1 linker placement for the complete application-side scheduler
+# objects, including constants and template instantiations in these objects.
+# This is a cache-miss latency experiment, NOT permission to execute with
+# flash cache disabled: downstream SDK/ROM dependencies are not yet audited.
+[mapping:rusefi_bench_scheduler]
+archive: libmain.a
+entries:
+    main (noflash)
+    scheduler_runtime (noflash)
+    microsecond_timer_esp32s3 (noflash)
+    event_queue (noflash)
+    single_timer_executor (noflash)

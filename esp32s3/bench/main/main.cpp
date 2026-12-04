@@ -2,6 +2,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
+#include "esp_memory_utils.h"
 #include "os_util.h"
 #include "bench_wifi.h"
 #include "../../core_support/injector_checks.h"
@@ -90,7 +91,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R15 N16R8 bench (R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R16 N16R8 bench (R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
@@ -114,6 +115,13 @@ void bench(void*) {
     ESP_LOGI("rusEFI", "%u synthetic runtime decoder + RPM checks passed", decoderChecks);
     ESP_LOGI("rusEFI", "Starting physical GPTimer scheduler checks (no GPIO output)");
     stage = 5;publish();
+    // Check representative functions at runtime rather than silently assuming placement.
+    const bool callbacksInIram=esp_ptr_in_iram(reinterpret_cast<const void*>(&event)) &&
+        esp_ptr_in_iram(reinterpret_cast<const void*>(&stressEvent)) &&
+        esp_ptr_in_iram(reinterpret_cast<const void*>(&continuousEvent));
+    const bool clockInIram=esp_ptr_in_iram(reinterpret_cast<const void*>(&getTimeNowNt));
+    ESP_LOGI("rusEFI","IRAM placement: callbacks=%s clock=%s",callbacksInIram?"YES":"NO",clockInIram?"YES":"NO");
+    if(!callbacksInIram || !clockInIram)std::abort();
     initSingleTimerExecutorHardware();
     usePhysicalSchedulerClock();
     resetBenchAlarmStats();
