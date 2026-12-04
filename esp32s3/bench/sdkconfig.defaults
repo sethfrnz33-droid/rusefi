@@ -9,3 +9,9 @@ CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_SPEED_80M=y
 # Use external memory only through explicit allocation, not ordinary malloc.
 CONFIG_SPIRAM_USE_CAPS_ALLOC=y
+
+# No UART0 console: those pins are wired to the CAN transceiver on the current board.
+# Native USB Serial/JTAG uses GPIO19/20; no external GPIO is assigned by the bench.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+# CONFIG_ESP_CONSOLE_UART_DEFAULT is not set
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

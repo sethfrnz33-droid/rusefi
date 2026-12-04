@@ -21,12 +21,18 @@ void event(unsigned index) {
     callbacks.fetch_add(1, std::memory_order_release);
 }
 void bench(void*) {
+    ESP_LOGI("rusEFI", "R9 N16R8 bench: synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "Starting engine math checks");
     const auto mathChecks = runEngineMathBench();
     ESP_LOGI("rusEFI", "%u original engine calculation checks passed", mathChecks);
+    ESP_LOGI("rusEFI", "Starting trigger waveform checks");
     ESP_LOGI("rusEFI", "%u original trigger waveform checks passed", runTriggerBench());
+    ESP_LOGI("rusEFI", "Starting instantaneous RPM checks");
     ESP_LOGI("rusEFI", "%u original instantaneous RPM checks passed", runRpmBench());
     ESP_LOGI("rusEFI", "Internal heap: %u bytes, PSRAM heap: %u bytes", (unsigned)heap_caps_get_total_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_total_size(MALLOC_CAP_SPIRAM));
+    ESP_LOGI("rusEFI", "Starting synthetic runtime decoder checks");
     ESP_LOGI("rusEFI", "%u synthetic runtime decoder + RPM checks passed", runDecoderBench());
+    ESP_LOGI("rusEFI", "Starting physical GPTimer scheduler checks (no GPIO output)");
     initSingleTimerExecutorHardware();
     auto& scheduler = ___engine.scheduler;
     for (unsigned i = 0; i < 100; ++i) {
@@ -44,7 +50,12 @@ void bench(void*) {
     }
     ESP_LOGI("rusEFI", "300 actual scheduler callbacks; maximum lateness %.2f us", max_late.load() / 4.0);
     ESP_LOGI("rusEFI", "Bench only: no GPIO or engine outputs configured.");
-    vTaskDelete(nullptr);
+    for (;;) {
+        ESP_LOGI("rusEFI", "BENCH PASS | callbacks=%u | max lateness=%.2f us | free internal heap=%u | free PSRAM=%u",
+            callbacks.load(std::memory_order_acquire), max_late.load(std::memory_order_relaxed) / 4.0,
+            (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+        vTaskDelay(pdMS_TO_TICKS(5000));
+    }
 }
 }
 extern "C" void app_main() {
