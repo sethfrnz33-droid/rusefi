@@ -34,6 +34,7 @@ set(DECODER "${ROOT}/esp32s3/decoder_host")
 set(DECODER_SOURCES "${F}/controllers/trigger/trigger_decoder.cpp"
     "${F}/controllers/trigger/trigger_simulator.cpp" "${DECODER}/checks.cpp")
 target_sources(${COMPONENT_LIB} PRIVATE ${DECODER_SOURCES})
-target_include_directories(${COMPONENT_LIB} PRIVATE "${DECODER}")
+# The isolated bench headers must precede the production ChibiOS headers.
+target_include_directories(${COMPONENT_LIB} BEFORE PRIVATE "${DECODER}")
 set_source_files_properties(${DECODER_SOURCES} PROPERTIES COMPILE_DEFINITIONS
     "RUSEFI_TRIGGER_BENCH;RUSEFI_RPM_BENCH;RUSEFI_DECODER_HOST;RUSEFI_WITH_DECODER_BENCH")

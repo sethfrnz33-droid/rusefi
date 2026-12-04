@@ -23,6 +23,7 @@
  */
 
 #include "pch.h"
+#include <cinttypes>
 
 #include "global_shared.h"
 #include "engine_configuration.h"
@@ -606,7 +607,7 @@ expected<TriggerDecodeResult> TriggerDecoderBase::decodeTriggerEvent(
 					getTrigger_type_e(triggerConfiguration.TriggerType.type),
 					getTrigger_event_e(signal),
 					(long long)nowNt);
-			printf("decodeTriggerEvent ratio %.2f: current=%d previous=%d\r\n", 1.0 * toothDurations[0] / toothDurations[1],
+			printf("decodeTriggerEvent ratio %.2f: current=%" PRIu32 " previous=%" PRIu32 "\r\n", 1.0 * toothDurations[0] / toothDurations[1],
 					toothDurations[0], toothDurations[1]);
 		}
 #endif
