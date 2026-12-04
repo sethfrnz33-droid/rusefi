@@ -334,6 +334,211 @@ void runLiveV8Bench(){
         totalTeeth,totalCycles,(unsigned)(calcEdges-firstEdges),double(maxRpmError),
         worstToothLate/4.0,calcMaxLate/4.0,calcMaxWidthError/4.0,static_cast<unsigned>(peakQueue));
 }
+// Continuous changing-speed fixture, entirely memory-only.
+// The waveform generator is independent of the output planner. The planner
+// sees only decoder samples and changing synthetic load, never future teeth.
+constexpr unsigned rampCycles=108,rampPulses=90,rampTeethPerCycle=23;
+efitick_t rampStarts[rampCycles+1]{},rampStart=0;
+uint32_t rampOffsets[rampCycles][rampTeethPerCycle]{};
+TaskHandle_t rampOwner=nullptr;
+unsigned rampConsumed=0;
+uint32_t rampLate=0;
+struct RampPulse {
+    bool used=false,started=false,done=false;
+    unsigned channel=0;
+    efitick_t open=0,close=0,actualOpen=0,actualClose=0;
+    double targetClosePhase=0;
+};
+RampPulse rampSlots[32]{};
+struct RampPlan {
+    unsigned queued=0;
+    bool prepared=false;
+    unsigned channel=0;
+    efitick_t width=0,lastClose=0;
+    double endPhase=0;
+};
+RampPlan rampPlans[16]{};
+uint16_t rampActive=0;
+unsigned rampEdges=0,rampPeakPairs=0;
+bool rampFault=false;
+void wakeRampOwner(){
+    if(xPortInIsrContext()){
+        BaseType_t woken=pdFALSE;
+        vTaskNotifyGiveFromISR(rampOwner,&woken);
+        if(woken)portYIELD_FROM_ISR();
+    }else xTaskNotifyGive(rampOwner);
+}
+efitick_t rampToothDue(unsigned i){
+    return rampStart+rampStarts[i/rampTeethPerCycle]+rampOffsets[i/rampTeethPerCycle][i%rampTeethPerCycle];
+}
+void rampToothEvent(unsigned i){
+    const auto now=getTimeNowNt();
+    const auto late=now-rampToothDue(i);
+    if(late<0||i!=liveWrite||liveWrite-liveRead>=liveRingSize){rampFault=true;wakeRampOwner();return;}
+    if(uint64_t(late)>rampLate)rampLate=uint32_t(late);
+    liveRing[liveWrite%liveRingSize]=now;++liveWrite;
+    if(liveWrite-liveRead>liveQueueHigh)liveQueueHigh=liveWrite-liveRead;
+    if(i+1<rampCycles*rampTeethPerCycle&&
+        !___engine.scheduler.schedule("ramp-tooth",nullptr,rampToothDue(i+1),action_s::make<rampToothEvent>(i+1)))
+        rampFault=true;
+    wakeRampOwner();
+}
+void rampPulseEdge(unsigned encoded){
+    const unsigned slot=encoded/2;
+    const bool close=(encoded&1)!=0;
+    auto& p=rampSlots[slot];
+    const auto now=getTimeNowNt();
+    const uint16_t mask=uint16_t(1u<<p.channel);
+    if(!p.used||p.done||now<(close?p.close:p.open)){rampFault=true;wakeRampOwner();return;}
+    if(!close){
+        if(p.started||(rampActive&mask))rampFault=true;
+        p.started=true;p.actualOpen=now;rampActive|=mask;
+    }else{
+        if(!p.started||!(rampActive&mask))rampFault=true;
+        p.actualClose=now;p.done=true;rampActive&=uint16_t(~mask);
+    }
+    v8LogicalEdge(((p.channel%8)<<2)|((p.channel>=8)?2u:0u)|(close?0u:1u));
+    ++rampEdges;
+    if(close||rampFault)wakeRampOwner();
+}
+// Independent waveform truth, only used to score completed pulses.
+// Speed is piecewise constant per generator cycle, with <=~6% changes.
+double rampTruthPhase(efitick_t stamp,double offset){
+    const auto t=stamp-rampStart;
+    if(t<0||t>=rampStarts[rampCycles])std::abort();
+    unsigned lo=0,hi=rampCycles;
+    while(lo+1<hi){const unsigned mid=(lo+hi)/2;if(rampStarts[mid]<=t)lo=mid;else hi=mid;}
+    return 720.0*(double(lo)+double(t-rampStarts[lo])/double(rampStarts[lo+1]-rampStarts[lo]))-offset;
+}
+void runContinuousV8Ramp(){
+    if(livePattern.count!=rampTeethPerCycle)std::abort();
+    resetLiveV8Decoder();
+    for(unsigned k=0;k<rampCycles;k++){
+        // 1000 -> 12000 -> 1000 RPM in logarithmic cycle-to-cycle steps.
+        const double factor=k<8?0.0:k<48?double(k-8)/40.0:k<56?1.0:k<96?double(96-k)/40.0:0.0;
+        const double rpm=1000.0*std::pow(12.0,factor);
+        const auto period=efitick_t(std::llround(480000000.0/rpm));
+        rampStarts[k+1]=rampStarts[k]+period;
+        for(unsigned j=0;j<rampTeethPerCycle;j++)
+            rampOffsets[k][j]=uint32_t(std::llround(double(period)*livePattern.fractions[j]));
+    }
+    liveRead=liveWrite=0;liveQueueHigh=0;liveFault=false;
+    rampConsumed=0;rampEdges=0;rampFault=false;rampLate=0;rampActive=0;rampPeakPairs=0;
+    for(auto& p:rampSlots)p=RampPulse{};
+    for(auto& p:rampPlans)p=RampPlan{};
+    rampOwner=xTaskGetCurrentTaskHandle();
+    ulTaskNotifyTake(pdTRUE,0);
+    const unsigned pollsBefore=benchOutputPolls(),edgesBefore=v8Edges;
+    unsigned closed=0,perChannel[16]{},referenceCycle=0;
+    bool havePhase=false;
+    double previousPhase=0,unwrapped=0,truthOffset=0;
+    double maxPhaseError=0,maxRpmError=0;
+    uint32_t maxEdgeLate=0,maxWidthError=0,maxTaskDelay=0;
+    rampStart=getTimeNowNt()+US2NT(5000);
+    if(!___engine.scheduler.schedule("ramp-tooth",nullptr,rampToothDue(0),action_s::make<rampToothEvent>(0u)))std::abort();
+    const auto wallStart=esp_timer_get_time();
+    // Release completed slots in task context. The ISR never uses floating point.
+    auto collect=[&](){
+        for(unsigned s=0;s<32;s++){
+            RampPulse p;
+            {chibios_rt::CriticalSectionLocker lock;
+             if(!rampSlots[s].used||!rampSlots[s].done)continue;
+             p=rampSlots[s];rampSlots[s].used=false;}
+            ++closed;++perChannel[p.channel];
+            const auto a=p.actualOpen-p.open,b=p.actualClose-p.close;
+            if(a<0||b<0||p.actualClose<=p.actualOpen)std::abort();
+            maxEdgeLate=std::max(maxEdgeLate,uint32_t(std::max(a,b)));
+            const auto delta=(p.actualClose-p.actualOpen)-(p.close-p.open);
+            maxWidthError=std::max(maxWidthError,uint32_t(delta<0?-delta:delta));
+            maxPhaseError=std::max(maxPhaseError,std::fabs(rampTruthPhase(p.actualClose,truthOffset)-p.targetClosePhase));
+        }
+    };
+    while(rampConsumed<rampCycles*rampTeethPerCycle||closed<16*rampPulses){
+        collect();
+        efitick_t stamp;
+        while(popLiveTooth(stamp)){
+            const unsigned tooth=rampConsumed++;
+            const auto sample=decodeLiveV8Tooth(stamp);
+            if(tooth<4*rampTeethPerCycle)continue;
+            if(!sample.ready()||!std::isfinite(sample.rpm)||!std::isfinite(sample.phase)||sample.phase<0||sample.phase>=720)std::abort();
+            const double rawPhase=720.0*(double(tooth/rampTeethPerCycle)+double(livePattern.fractions[tooth%rampTeethPerCycle]));
+            if(!havePhase){
+                previousPhase=unwrapped=sample.phase;
+                truthOffset=rawPhase-unwrapped;
+                referenceCycle=unsigned(unwrapped/720.0)+2;
+                havePhase=true;
+            }else{
+                double delta=sample.phase-previousPhase;
+                if(delta<0)delta+=720.0;
+                if(delta<=0||delta>91)std::abort();
+                unwrapped+=delta;previousPhase=sample.phase;
+                if(std::fabs(rawPhase-truthOffset-unwrapped)>0.1)std::abort();
+            }
+            const auto period=rampStarts[tooth/rampTeethPerCycle+1]-rampStarts[tooth/rampTeethPerCycle];
+            const double trueRpm=480000000.0/double(period);
+            const double rpmError=100.0*std::fabs(sample.rpm-trueRpm)/trueRpm;
+            maxRpmError=std::max(maxRpmError,rpmError);
+            if(rpmError>12.0)std::abort();
+            maxTaskDelay=std::max(maxTaskDelay,uint32_t(getTimeNowNt()-stamp));
+            const double ticksPerDegree=240000000.0/(360.0*sample.rpm);
+            const unsigned rpm=std::clamp(static_cast<unsigned>(std::lround(sample.rpm)),1000u,12000u);
+            collect();
+            for(unsigned i=0;i<16;i++){
+                auto& plan=rampPlans[i];
+                if(plan.queued==rampPulses)continue;
+                const bool ignition=i>=8;
+                const unsigned firing=i%8;
+                if(!plan.prepared){
+                    const auto m=v8CalculatedPulse(firing,rpm,plan.queued);
+                    plan.channel=m.cylinder+(ignition?8:0);
+                    plan.width=efitick_t(std::llround((ignition?m.dwellMs:m.fuelMs)*4000.0));
+                    double end=90.0*firing+(ignition?-double(m.advance):360.0);
+                    while(end<0)end+=720;while(end>=720)end-=720;
+                    plan.endPhase=720.0*(referenceCycle+plan.queued)+end;
+                    if(plan.width<=0||plan.width>=720*ticksPerDegree)std::abort();
+                    plan.prepared=true;
+                }
+                // Recalculate the absolute time from the latest tooth until
+                // the pair is committed. Already queued edges stay paired.
+                const double remaining=plan.endPhase-unwrapped;
+                const auto close=stamp+efitick_t(std::llround(remaining*ticksPerDegree));
+                const auto open=close-plan.width;
+                if(open-stamp>90.0*ticksPerDegree)continue;
+                const auto now=getTimeNowNt();
+                if(open<now+US2NT(80)||open<=plan.lastClose){
+                    ESP_LOGE("rusEFI","RAMP missed lead/overlap | channel=%u | cycle=%u | lead=%.2f us",plan.channel,plan.queued,(open-now)/4.0);
+                    std::abort();
+                }
+                unsigned slot=32;
+                {chibios_rt::CriticalSectionLocker lock;
+                 for(unsigned s=i*2;s<i*2+2;s++)if(!rampSlots[s].used){slot=s;break;}
+                 if(slot<32){
+                    auto& p=rampSlots[slot];p=RampPulse{};
+                    p.used=true;p.channel=plan.channel;p.open=open;p.close=close;p.targetClosePhase=plan.endPhase;
+                    unsigned pairs=0;for(const auto& x:rampSlots)if(x.used)++pairs;
+                    rampPeakPairs=std::max(rampPeakPairs,pairs);
+                 }}
+                if(slot==32)std::abort();
+                const TimedAction pair[]={{open,action_s::make<rampPulseEdge>(slot*2)},
+                    {close,action_s::make<rampPulseEdge>(slot*2+1)}};
+                if(!___engine.scheduler.scheduleTogether("ramp-pair",pair,2))std::abort();
+                plan.lastClose=close;++plan.queued;plan.prepared=false;
+            }
+        }
+        if(readLocal(rampFault)||readLocal(v8Fault)||esp_timer_get_time()-wallStart>15000000)std::abort();
+        if(rampConsumed<rampCycles*rampTeethPerCycle||closed<16*rampPulses)ulTaskNotifyTake(pdTRUE,1);
+    }
+    for(unsigned i=0;i<16;i++)if(perChannel[i]!=rampPulses||rampPlans[i].queued!=rampPulses)std::abort();
+    {chibios_rt::CriticalSectionLocker lock;
+     if(rampFault||liveRead!=liveWrite||rampConsumed!=rampCycles*rampTeethPerCycle||
+        rampEdges!=32*rampPulses||v8Edges-edgesBefore!=rampEdges||rampActive||v8Shadow[0]||v8Shadow[1])std::abort();}
+    const unsigned polls=benchOutputPolls()-pollsBefore;
+    ESP_LOGI("rusEFI","CONTINUOUS V8 RAMP PASS | teeth=%u | cycles/channel=%u | edges=%u | max RPM error=%.3f%% | end phase error=%.3f deg",
+        rampConsumed,rampPulses,rampEdges,maxRpmError,maxPhaseError);
+    ESP_LOGI("rusEFI","RAMP TIMING | tooth late=%.2f us | task delay=%.2f us | edge late=%.2f us | width error=%.2f us | peak pairs=%u | queue peak=%u | Wi-Fi polls=%u",
+        rampLate/4.0,maxTaskDelay/4.0,maxEdgeLate/4.0,maxWidthError/4.0,rampPeakPairs,(unsigned)liveQueueHigh,polls);
+    rampOwner=nullptr;
+}
 void stressEvent(unsigned index) {
     const auto now=getTimeNowNt();
     const auto delta=now-stressDeadlines[index];
@@ -356,7 +561,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R24 N16R8 bench (live synthetic tooth decoding, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R25 N16R8 bench (continuous changing-speed V8 sequence, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
@@ -480,6 +685,7 @@ void bench(void*) {
     runCalculatedV8Bench();
     runDecodedV8Replay();
     runLiveV8Bench();
+    runContinuousV8Ramp();
     stage = 8;publish();
     for (;;) {
         refreshHeap();publish();
