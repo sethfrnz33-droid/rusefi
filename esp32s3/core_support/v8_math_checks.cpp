@@ -5,6 +5,10 @@
 #include "v8_math_checks.h"
 float v8FixtureAfrAdder=0;
 float v8FixtureBattery=12;
+float v8FixtureClt=80,v8FixtureIat=30;
+bool v8FixtureCltValid=true,v8FixtureIatValid=true;
+float v8FixtureIatCorrection(float engineLoad);
+angle_t getCltTimingCorrection(float engineLoad);
 V8DwellConfig v8DwellConfig{};
 namespace {
 struct FixtureFuel final: FuelComputerBase {
@@ -38,6 +42,12 @@ float v8Advance(float rpm,float map,unsigned cylinder){
     return IgnitionState::getInterpolatedIgnitionAngle(rpm,map)
         + IgnitionState::getInterpolatedIgnitionTrim(cylinder,rpm,map);
 }
+float v8CorrectedAdvance(float rpm,float map,unsigned cylinder,float clt,float iat){
+    v8FixtureClt=clt;v8FixtureIat=iat;
+    dwell.updateAdvanceCorrections(map);
+    // Actual upstream CLT and IAT lookup; other production modules are not yet present.
+    return v8Advance(rpm,map,cylinder)+float(dwell.cltTimingCorrection)+v8FixtureIatCorrection(map);
+}
 unsigned runV8MathChecks(){
     checks=0;
     for(float stoich:{9.0f,14.7f})for(float lambda:{0.8f,1.0f,1.2f})for(float adder:{-1.0f,0.0f,1.0f}){
@@ -67,5 +77,16 @@ unsigned runV8MathChecks(){
                 near(v8Advance(rpm,load,c),base+float(c)*0.25f);
             }
     }
+    for(float load:{30.f,75.f,120.f})for(float temp:{0.f,50.f,100.f}){
+        v8FixtureClt=temp;v8FixtureIat=temp;
+        const float clt=4.f-4.f*temp/100.f-2.f*(load-30.f)/90.f;
+        const float iat=-4.f*temp/100.f-2.f*(load-30.f)/90.f;
+        near(getCltTimingCorrection(load),clt);
+        near(v8FixtureIatCorrection(load),iat);
+        near(v8CorrectedAdvance(6000,load,0,temp,temp),v8Advance(6000,load,0)+clt+iat);
+    }
+    v8FixtureCltValid=false;v8FixtureIatValid=false;
+    near(getCltTimingCorrection(75),0);near(v8FixtureIatCorrection(75),0);
+    v8FixtureCltValid=true;v8FixtureIatValid=true;
     return checks;
 }

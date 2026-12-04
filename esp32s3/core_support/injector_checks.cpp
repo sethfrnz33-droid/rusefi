@@ -86,3 +86,21 @@ uint32_t runInjectorLoadStep(unsigned step){
     }
     return static_cast<uint32_t>(std::lround(result*1000));
 }
+
+V8PulseMath v8CalculatedPulse(unsigned firingIndex,unsigned rpm,unsigned step){
+    if(firingIndex>=8||rpm<1000||rpm>12000)std::abort();
+    engineConfiguration->cylindersCount=8;
+    engineConfiguration->firingOrder=FO_1_8_7_2_6_5_4_3;
+    const unsigned c=getCylinderNumberAtIndex(firingIndex);
+    const float map=30.0f+float((step+c*7)%61);
+    const float ve=interpolateClamped(30,0.65f,120,0.95f,map);
+    const float air=SpeedDensityBase::getAirmassImpl(ve,map,300.0f);
+    const float lambda=interpolateClamped(30,1.0f,120,0.85f,map);
+    TestInjector model;
+    model.lag=0.8f;model.prepare();
+    const float fuel=model.getInjectionDuration(v8CycleFuel(air,float(rpm),map,lambda));
+    const float dwell=v8Dwell(float(rpm),12);
+    const float advance=v8CorrectedAdvance(float(rpm),map,c,80,30);
+    if(!std::isfinite(fuel)||!std::isfinite(dwell)||!std::isfinite(advance)||fuel<=0||dwell<=0)std::abort();
+    return {fuel,dwell,advance,c};
+}

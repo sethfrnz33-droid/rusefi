@@ -1,5 +1,6 @@
 #include "tle8888_s3_spi.h"
 #include "driver/gpio.h"
+#include "esp_timer.h"
 namespace tle8888_s3 {
 esp_err_t DualSpi::attach(spi_host_device_t host,int csA,int csB){
     if(chips_[0]||chips_[1])return ESP_ERR_INVALID_STATE;
@@ -18,6 +19,7 @@ esp_err_t DualSpi::attach(spi_host_device_t host,int csA,int csB){
     return ESP_OK;
 }
 esp_err_t DualSpi::detach(){
+    for(auto& m:managers_)m={};
     esp_err_t result=ESP_OK;
     for(auto& chip:chips_){
         if(chip){const auto e=spi_bus_remove_device(chip);if(e==ESP_OK)chip=nullptr;else result=e;}
@@ -40,5 +42,24 @@ esp_err_t DualSpi::read(unsigned chip,Diagnostics& out){
         error=exchange(chip,tx,rx);return error==ESP_OK;
     },out);
     return ok?ESP_OK:(error!=ESP_OK?error:ESP_ERR_INVALID_RESPONSE);
+}
+uint64_t DualSpi::Clock::operator()()const{return uint64_t(esp_timer_get_time());}
+esp_err_t DualSpi::initializeInhibited(unsigned chip){
+    if(chip>=2||!chips_[chip])return ESP_ERR_INVALID_STATE;
+    Exchange x{this,chip};Clock clock;
+    return managers_[chip].initialize(x,clock)?ESP_OK:ESP_FAIL;
+}
+esp_err_t DualSpi::serviceInhibited(unsigned chip){
+    if(chip>=2||!chips_[chip])return ESP_ERR_INVALID_STATE;
+    Exchange x{this,chip};Clock clock;
+    return managers_[chip].service(x,clock)?ESP_OK:ESP_FAIL;
+}
+esp_err_t DualSpi::watchdogStatus(unsigned chip,WatchdogStatus& out){
+    if(chip>=2||!chips_[chip])return ESP_ERR_INVALID_STATE;
+    Exchange x{this,chip};
+    return managers_[chip].status(x,out)?ESP_OK:ESP_FAIL;
+}
+uint64_t DualSpi::nextWindowUs(unsigned chip)const{
+    return chip<2&&managers_[chip].initialized()?managers_[chip].nextWindowUs():0;
 }
 }

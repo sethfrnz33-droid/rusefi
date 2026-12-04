@@ -182,6 +182,10 @@ angle_t getRunningAdvance(float rpm, float engineLoad) {
 	return advanceAngle;
 }
 
+#endif // EFI_ENGINE_CONTROL && EFI_SHAFT_POSITION_INPUT
+#endif // EFI_ENGINE_CONTROL
+#endif // production-only running advance
+#if defined(RUSEFI_V8_MATH_BENCH) || (EFI_ENGINE_CONTROL && EFI_SHAFT_POSITION_INPUT)
 angle_t getCltTimingCorrection(float engineLoad) {
 	const auto clt = Sensor::get(SensorType::Clt);
 
@@ -199,18 +203,19 @@ void IgnitionState::updateAdvanceCorrections(float engineLoad) {
 	cltTimingCorrection = getCltTimingCorrection(engineLoad);
 }
 
+// Share the exact table lookup between the production controller and ESP bench.
+static angle_t lookupIatCorrection(float engineLoad) {
+    auto iat = Sensor::get(SensorType::Iat);
+    if (!iat) return 0;
+    return interpolate3d(config->ignitionIatCorrTable,
+        config->ignitionIatCorrLoadBins, engineLoad,
+        config->ignitionIatCorrTempBins, iat.Value);
+}
+#ifdef RUSEFI_V8_MATH_BENCH
+float v8FixtureIatCorrection(float engineLoad) { return lookupIatCorrection(engineLoad); }
+#else
 angle_t getAdvanceCorrections(float engineLoad) {
-	auto iat = Sensor::get(SensorType::Iat);
-
-	if (!iat) {
-		engine->ignitionState.timingIatCorrection = 0;
-	} else {
-		engine->ignitionState.timingIatCorrection = interpolate3d(
-			config->ignitionIatCorrTable,
-			config->ignitionIatCorrLoadBins, engineLoad,
-			config->ignitionIatCorrTempBins, iat.Value
-		);
-	}
+	engine->ignitionState.timingIatCorrection = lookupIatCorrection(engineLoad);
 
 #if EFI_IDLE_CONTROL
 	float instantRpm = engine->triggerCentral.instantRpm.getInstantRpm();
@@ -249,8 +254,10 @@ angle_t getCrankingAdvance(float rpm, float engineLoad) {
 	// interpolate not from zero, but starting from min. possible rpm detected
 	return interpolateClamped(engine->rpmCalculator.getMinCrankingRpm(), engineConfiguration->crankingTimingAngle, engineConfiguration->cranking.rpm, crankingToRunningTransitionAngle, rpm);
 }
-#endif // EFI_ENGINE_CONTROL && EFI_SHAFT_POSITION_INPUT
+#endif // !RUSEFI_V8_MATH_BENCH
+#endif // temperature correction and cranking advance
 
+#if !defined(RUSEFI_V8_MATH_BENCH) && EFI_ENGINE_CONTROL
 angle_t IgnitionState::getAdvance(float rpm, float engineLoad) {
 	if (std::isnan(engineLoad)) {
 		return 0; // any error should already be reported
@@ -351,8 +358,7 @@ void initIgnitionAdvanceControl() {
 	tcSparkSkipTable.initTable(engineConfiguration->tractionControlIgnitionSkip, engineConfiguration->tractionControlSlipBins, engineConfiguration->tractionControlSpeedBins);
 }
 
-#endif // EFI_ENGINE_CONTROL (production advance and engine integration)
-#endif // !RUSEFI_V8_MATH_BENCH
+#endif // production advance and engine integration
 
 #if EFI_ENGINE_CONTROL || defined(RUSEFI_V8_MATH_BENCH)
 /**

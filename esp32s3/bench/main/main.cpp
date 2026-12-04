@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <cmath>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
@@ -15,6 +16,7 @@
 #include "esp_heap_caps.h"
 #include "../../decoder_host/decoder_checks.h"
 unsigned runTle8888ProtocolChecks();
+unsigned runTle8888ManagementChecks();
 void resetBenchAlarmStats();
 void printBenchTickStats();
 uint32_t benchAlarmEntryLateTicks();
@@ -111,6 +113,64 @@ void runV8RoutingBench(){
     }
     ESP_LOGI("rusEFI","DUAL TLE8888 LOGICAL PASS | edges=%u | channels=16 | outputs off",v8Edges);
 }
+// Separate calculated sequence fixture using the original firing order and
+// engine math. Absolute deadlines feed the existing executor; no physical pins.
+efitick_t calcDue[32]{},calcOn[16]{};
+uint32_t calcEdges=0,calcMaxLate=0,calcMaxWidthError=0;
+bool calcFault=false;
+uint16_t calcActive=0;
+void calcEdge(unsigned index){
+    const auto now=getTimeNowNt();
+    const auto late=now-calcDue[index];
+    if(late<0){calcFault=true;return;}
+    if(uint64_t(late)>calcMaxLate)calcMaxLate=uint32_t(late);
+    const unsigned channel=index/2;
+    const uint16_t mask=uint16_t(1u<<channel);
+    if(!(index&1)){
+        if(calcActive&mask)calcFault=true;
+        calcActive|=mask;calcOn[channel]=now;
+    }else{
+        if(!(calcActive&mask))calcFault=true;
+        calcActive&=uint16_t(~mask);
+        auto error=(now-calcOn[channel])-(calcDue[index]-calcDue[index-1]);
+        if(error<0)error=-error;
+        if(uint64_t(error)>calcMaxWidthError)calcMaxWidthError=uint32_t(error);
+    }
+    // Same logical chip mapping exercised in the original routing fixture.
+    v8LogicalEdge(((channel%8)<<2)|((channel>=8)?2u:0u)|((index&1)?0u:1u));
+    ++calcEdges;
+}
+void runCalculatedV8Bench(){
+    const unsigned originalEdges=v8Edges;
+    for(unsigned cycle=0;cycle<100;cycle++){
+        const unsigned rpm=1000+(cycle%12)*1000;
+        const double oneDegreeUs=60000000.0/(double(rpm)*360.0);
+        const auto base=getTimeNowNt()+US2NT(3000+uint32_t(720*oneDegreeUs));
+        TimedAction actions[32]{};
+        for(unsigned i=0;i<8;i++){
+            const auto m=v8CalculatedPulse(i,rpm,cycle);
+            const double tdc=double(i)*90.0;
+            // Fixture uses end-of-injection at 360 degrees after compression TDC.
+            const auto fuelEnd=base+efitick_t(std::llround((tdc+360.0)*oneDegreeUs*4.0));
+            const auto sparkEnd=base+efitick_t(std::llround((tdc-m.advance)*oneDegreeUs*4.0));
+            const auto fuelWidth=efitick_t(std::llround(m.fuelMs*4000.0));
+            const auto dwellWidth=efitick_t(std::llround(m.dwellMs*4000.0));
+            if(fuelWidth<=0||dwellWidth<=0||fuelWidth>=efitick_t(720*oneDegreeUs*4)||dwellWidth>=efitick_t(720*oneDegreeUs*4))std::abort();
+            const unsigned f=m.cylinder*2,s=(8+m.cylinder)*2;
+            calcDue[f]=fuelEnd-fuelWidth;calcDue[f+1]=fuelEnd;
+            calcDue[s]=sparkEnd-dwellWidth;calcDue[s+1]=sparkEnd;
+        }
+        for(unsigned j=0;j<32;j++)actions[j]={calcDue[j],action_s::make<calcEdge>(j)};
+        if(!___engine.scheduler.scheduleTogether("v8-calculated",actions,32))std::abort();
+        const auto began=xTaskGetTickCount();
+        while(readLocal(calcEdges)<(cycle+1)*32 && xTaskGetTickCount()-began<pdMS_TO_TICKS(1000))vTaskDelay(1);
+        {chibios_rt::CriticalSectionLocker lock;
+         if(calcEdges!=(cycle+1)*32||calcFault||calcActive||v8Fault||v8Shadow[0]||v8Shadow[1])std::abort();}
+    }
+    if(v8Edges-originalEdges!=3200)std::abort();
+    ESP_LOGI("rusEFI","CALCULATED V8 PASS | edges=%u | 1000-12000 RPM | max edge late=%.2f us | max pulse error=%.2f us",
+        (unsigned)calcEdges,calcMaxLate/4.0,calcMaxWidthError/4.0);
+}
 void stressEvent(unsigned index) {
     const auto now=getTimeNowNt();
     const auto delta=now-stressDeadlines[index];
@@ -133,7 +193,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R21 N16R8 bench (V8 advance and TLE8888 SPI diagnostic transport, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R22 N16R8 bench (calculated V8 sequence and inhibited TLE8888 management, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
@@ -145,6 +205,7 @@ void bench(void*) {
     ESP_LOGI("rusEFI", "%u upstream injector math assertions passed; example pulse %u us", (unsigned)injectorChecks, (unsigned)pulseUs);
     stage = 2;publish();
     ESP_LOGI("rusEFI","%u dual TLE8888 SPI protocol assertions passed (synthetic replies)",runTle8888ProtocolChecks());
+    ESP_LOGI("rusEFI","%u TLE8888 initialization/watchdog checks passed (synthetic replies)",runTle8888ManagementChecks());
     ESP_LOGI("rusEFI", "Starting trigger waveform checks");
     ESP_LOGI("rusEFI", "%u original trigger waveform checks passed", runTriggerBench());
     stage = 3;publish();
@@ -251,6 +312,7 @@ void bench(void*) {
     const auto continuousEntry=benchAlarmEntryLateTicks();
     const auto continuousIrqs=benchAlarmCount();
     runV8RoutingBench();
+    runCalculatedV8Bench();
     stage = 8;publish();
     for (;;) {
         refreshHeap();publish();

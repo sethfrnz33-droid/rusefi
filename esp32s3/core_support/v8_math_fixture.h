@@ -6,7 +6,15 @@
 using temperature_t = float;
 extern float v8FixtureAfrAdder;
 extern float v8FixtureBattery;
+extern float v8FixtureClt,v8FixtureIat;
+extern bool v8FixtureCltValid,v8FixtureIatValid;
 struct V8DwellConfig {
+    float ignitionCltCorrLoadBins[2]={30,120};
+    float ignitionCltCorrTempBins[2]={0,100};
+    float ignitionCltCorrTable[2][2]={{4,0},{2,-2}};
+    float ignitionIatCorrLoadBins[2]={30,120};
+    float ignitionIatCorrTempBins[2]={0,100};
+    float ignitionIatCorrTable[2][2]={{0,-4},{-2,-6}};
     float ignitionRpmBins[3]={1000,6000,12000};
     float ignitionLoadBins[3]={30,75,120};
     float ignitionTable[3][3]={{20,30,40},{15,25,35},{10,20,30}};
@@ -27,7 +35,15 @@ extern V8DwellConfig v8DwellConfig;
 #undef engineConfiguration
 #define engineConfiguration (&v8DwellConfig)
 #define config (&v8DwellConfig)
-enum class SensorType { BatteryVoltage };
-struct Sensor { static float getOrZero(SensorType){return v8FixtureBattery;} };
+enum class SensorType { BatteryVoltage,Clt,Iat };
+struct Sensor {
+    struct Reading { float Value; bool valid; explicit operator bool() const{return valid;} };
+    static Reading get(SensorType type){
+        if(type==SensorType::Clt)return {v8FixtureClt,v8FixtureCltValid};
+        if(type==SensorType::Iat)return {v8FixtureIat,v8FixtureIatValid};
+        return {v8FixtureBattery,true};
+    }
+    static float getOrZero(SensorType type){auto r=get(type);return r?r.Value:0;}
+};
 #define getOneDegreeTimeMs(rpm) (1000.0f * 60 / 360 / (rpm))
 #endif
