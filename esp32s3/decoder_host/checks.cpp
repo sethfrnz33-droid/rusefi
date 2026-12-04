@@ -3,6 +3,8 @@
 #include "trigger_decoder_hooks.inc"
 #include "decoder_checks.h"
 static efitick_t clockTicks=-1;
+static uint32_t lastRpm=0;
+uint32_t decoderBenchLastRpm(){return lastRpm;}
 int64_t decoderBenchClock(){return clockTicks;}
 #ifndef RUSEFI_WITH_DECODER_BENCH
 efitick_t getTimeNowNt(){return clockTicks;}
@@ -100,6 +102,7 @@ unsigned runDecoderBench(){
                         std::fprintf(stderr,"pipeline RPM mismatch: teeth=%d missing=%d mode=%d edge=%d expected=%d actual=%f idx=%zu rev=%u\n",teeth,missing,int(mode),int(edge),rpm,calc.getInstantRpm(),size_t(idx),rev);
                     }
                     check(std::fabs(calc.getInstantRpm()-rpm)<std::max(0.1f,rpm*0.002f));
+                    lastRpm=static_cast<uint32_t>(std::lround(calc.getInstantRpm()));
                     ++stableSamples;
                 }
             }

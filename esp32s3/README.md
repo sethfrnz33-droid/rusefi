@@ -27,3 +27,16 @@ idf.py -B build-r9 -D SDKCONFIG=sdkconfig.r9 flash monitor
 ````
 
 Expect individual test-stage messages followed by a repeating BENCH PASS line if all checks complete. R9 has not yet been cross-compiled or executed. Timing results apply only to this synthetic no-I/O bench, not production engine control.
+
+## R10 Wi-Fi TunerStudio bench
+
+R9 hardware reported 455312 synthetic decoder assertions, 300 scheduler callbacks and 13.25 us maximum lateness. R10 adds a read-only TCP implementation of the upstream rusEFI wire envelope, not the full upstream TunerStudio tuning subsystem. It starts the SoftAP before the bench so Wi-Fi runs during the checks. Connect to open bench SSID rusEFI-S3 and manually create a TunerStudio project using esp32s3/bench/rusefi_esp32s3_bench.ini; select TCP/IP 192.168.4.1 port 29001. The RPM gauge is the last actual computed synthetic RPM, not a physical RPM measurement. The test stage reaches 6 on success; tuning writes and actuator commands are rejected. No GPIO or production configuration is assigned. USB serial remains for logs/flashing. R10 has not been compiled or tested on hardware yet.
+
+From the existing ESP-IDF PowerShell in esp32s3/bench:
+
+```powershell
+idf.py -B build-r9 -D SDKCONFIG=sdkconfig.r9 build
+idf.py -B build-r9 -D SDKCONFIG=sdkconfig.r9 -p COM24 flash monitor
+```
+
+After the bench completes, join the AP and run `python ts_smoke_test.py` before connecting TunerStudio, to check the actual TCP protocol and telemetry. Only one client is supported at a time.

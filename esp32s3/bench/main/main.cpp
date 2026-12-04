@@ -3,6 +3,8 @@
 #include "freertos/task.h"
 #include "esp_log.h"
 #include <atomic>
+#include "bench_wifi.h"
+#include "esp_timer.h"
 #include "../../core_support/core_checks.h"
 #include "../../core_support/trigger_checks.h"
 #include "../../core_support/rpm_checks.h"
@@ -10,6 +12,7 @@
 #include "../../decoder_host/decoder_checks.h"
 namespace {
 std::atomic<unsigned> callbacks{0};
+std::atomic<uint32_t> stage{0}, assertionCount{0}, sampleRpm{0};
 std::atomic<uint32_t> max_late{0};
 std::atomic<bool> early{false};
 efitick_t deadlines[3];
@@ -21,18 +24,26 @@ void event(unsigned index) {
     callbacks.fetch_add(1, std::memory_order_release);
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R9 N16R8 bench: synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R10 N16R8 bench: synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
+    stage.store(1);
     const auto mathChecks = runEngineMathBench();
     ESP_LOGI("rusEFI", "%u original engine calculation checks passed", mathChecks);
+    stage.store(2);
     ESP_LOGI("rusEFI", "Starting trigger waveform checks");
     ESP_LOGI("rusEFI", "%u original trigger waveform checks passed", runTriggerBench());
+    stage.store(3);
     ESP_LOGI("rusEFI", "Starting instantaneous RPM checks");
     ESP_LOGI("rusEFI", "%u original instantaneous RPM checks passed", runRpmBench());
     ESP_LOGI("rusEFI", "Internal heap: %u bytes, PSRAM heap: %u bytes", (unsigned)heap_caps_get_total_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_total_size(MALLOC_CAP_SPIRAM));
     ESP_LOGI("rusEFI", "Starting synthetic runtime decoder checks");
-    ESP_LOGI("rusEFI", "%u synthetic runtime decoder + RPM checks passed", runDecoderBench());
+    stage.store(4);
+    const auto decoderChecks=runDecoderBench();
+    assertionCount.store(decoderChecks);
+    sampleRpm.store(decoderBenchLastRpm());
+    ESP_LOGI("rusEFI", "%u synthetic runtime decoder + RPM checks passed", decoderChecks);
     ESP_LOGI("rusEFI", "Starting physical GPTimer scheduler checks (no GPIO output)");
+    stage.store(5);
     initSingleTimerExecutorHardware();
     auto& scheduler = ___engine.scheduler;
     for (unsigned i = 0; i < 100; ++i) {
@@ -50,6 +61,7 @@ void bench(void*) {
     }
     ESP_LOGI("rusEFI", "300 actual scheduler callbacks; maximum lateness %.2f us", max_late.load() / 4.0);
     ESP_LOGI("rusEFI", "Bench only: no GPIO or engine outputs configured.");
+    stage.store(6);
     for (;;) {
         ESP_LOGI("rusEFI", "BENCH PASS | callbacks=%u | max lateness=%.2f us | free internal heap=%u | free PSRAM=%u",
             callbacks.load(std::memory_order_acquire), max_late.load(std::memory_order_relaxed) / 4.0,
@@ -58,6 +70,11 @@ void bench(void*) {
     }
 }
 }
+BenchTelemetry readBenchTelemetry() {
+    return {uint32_t(esp_timer_get_time()/1000000),sampleRpm.load(),assertionCount.load(),callbacks.load(),max_late.load(),
+        uint32_t(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),uint32_t(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)),stage.load(),0};
+}
 extern "C" void app_main() {
+    startBenchWifi();
     if (xTaskCreatePinnedToCore(bench, "rusefi_bench", 32768, nullptr, 5, nullptr, 1) != pdPASS) std::abort();
 }
