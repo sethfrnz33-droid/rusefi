@@ -20,6 +20,26 @@ efitick_t deadlines[3];
 std::atomic<uint32_t> injectorChecks{0}, pulseUs{0}, stressCallbacks{0}, stressLate{0};
 std::atomic<bool> stressInvalid{false};
 efitick_t stressDeadlines[32];
+constexpr unsigned continuousTotal=192000, lookahead=16;
+constexpr efitick_t eventSpacing=1250; // 312.5 us, 3200 events/s
+efitick_t continuousStart=0;
+std::atomic<uint32_t> continuousCount{0},continuousLate{0},over5{0},over10{0},loadCount{0},pollDelta{0},loadPulse{0};
+std::atomic<bool> continuousError{false};
+void continuousEvent(unsigned index) {
+    const auto delta=getTimeNowNt()-(continuousStart+efitick_t(index)*eventSpacing);
+    if(delta<0 || continuousCount.load(std::memory_order_relaxed)!=index) {
+        continuousError.store(true,std::memory_order_relaxed);
+    } else {
+        if(delta>continuousLate.load(std::memory_order_relaxed))continuousLate.store(uint32_t(delta),std::memory_order_relaxed);
+        if(delta>20)over5.fetch_add(1,std::memory_order_relaxed);
+        if(delta>40)over10.fetch_add(1,std::memory_order_relaxed);
+    }
+    const unsigned next=index+lookahead;
+    // The upstream executor supports reentrant scheduling from its callbacks.
+    if(next<continuousTotal && !___engine.scheduler.schedule("continuous",nullptr,continuousStart+efitick_t(next)*eventSpacing,action_s::make<continuousEvent>(next)))
+        continuousError.store(true,std::memory_order_relaxed);
+    continuousCount.fetch_add(1,std::memory_order_release);
+}
 void stressEvent(unsigned index) {
     const auto delta=getTimeNowNt()-stressDeadlines[index];
     const auto prior=stressCallbacks.load(std::memory_order_relaxed);
@@ -35,7 +55,7 @@ void event(unsigned index) {
     callbacks.fetch_add(1, std::memory_order_release);
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R11 N16R8 bench: synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R12 N16R8 bench: synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     stage.store(1);
     const auto mathChecks = runEngineMathBench();
@@ -93,17 +113,42 @@ void bench(void*) {
     }
     ESP_LOGI("rusEFI","Stress complete: %u events; maximum lateness %.2f us",(unsigned)stressCallbacks.load(),stressLate.load()/4.0);
     stage.store(6);
+    ESP_LOGI("rusEFI","Connect TunerStudio; continuous stress begins after 10 output polls");
+    const auto waitingPolls=benchOutputPolls();
+    while(benchOutputPolls()-waitingPolls<10) vTaskDelay(1);
+    const auto startPolls=benchOutputPolls();
+    continuousStart=getTimeNowNt()+US2NT(10000);
+    TimedAction initial[lookahead]{};
+    for(unsigned j=0;j<lookahead;j++) initial[j]=TimedAction{continuousStart+efitick_t(j)*eventSpacing,action_s::make<continuousEvent>(j)};
+    stage.store(7);
+    if(!scheduler.scheduleTogether("continuous",initial,lookahead))std::abort();
+    ESP_LOGI("rusEFI","Continuous 60-second 12000 RPM equivalent test started");
+    unsigned loops=0;
+    const auto startUs=esp_timer_get_time();
+    while(continuousCount.load(std::memory_order_acquire)<continuousTotal){
+        if(continuousError.load() || esp_timer_get_time()-startUs>65000000)std::abort();
+        loadPulse.store(runInjectorLoadStep(loops++));
+        loadCount.store(loops);
+        pollDelta.store(benchOutputPolls()-startPolls);
+        vTaskDelay(1);
+    }
+    if(continuousError.load() || continuousCount.load()!=continuousTotal)std::abort();
+    pollDelta.store(benchOutputPolls()-startPolls);
+    stage.store(8);
+    ESP_LOGI("rusEFI","CONTINUOUS PASS | events=%u | max=%.2f us | >5us=%u | >10us=%u | output polls=%u | math batches=%u",
+        (unsigned)continuousCount.load(),continuousLate.load()/4.0,(unsigned)over5.load(),(unsigned)over10.load(),(unsigned)pollDelta.load(),(unsigned)loadCount.load());
     for (;;) {
         ESP_LOGI("rusEFI", "BENCH PASS | callbacks=%u | max lateness=%.2f us | free internal heap=%u | free PSRAM=%u",
             callbacks.load(std::memory_order_acquire), max_late.load(std::memory_order_relaxed) / 4.0,
             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+        ESP_LOGI("rusEFI","CONTINUOUS | events=%u | max=%.2f us | >5us=%u | >10us=%u | polls=%u",(unsigned)continuousCount.load(),continuousLate.load()/4.0,(unsigned)over5.load(),(unsigned)over10.load(),(unsigned)pollDelta.load());
         vTaskDelay(pdMS_TO_TICKS(5000));
     }
 }
 }
 BenchTelemetry readBenchTelemetry() {
     return {uint32_t(esp_timer_get_time()/1000000),sampleRpm.load(),assertionCount.load(),callbacks.load(),max_late.load(),
-        uint32_t(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),uint32_t(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)),stage.load(),0,injectorChecks.load(),pulseUs.load(),stressCallbacks.load(),stressLate.load()};
+        uint32_t(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),uint32_t(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)),stage.load(),0,injectorChecks.load(),pulseUs.load(),stressCallbacks.load(),stressLate.load(),continuousCount.load(),continuousLate.load(),over5.load(),over10.load(),loadCount.load(),pollDelta.load(),loadPulse.load()};
 }
 extern "C" void app_main() {
     startBenchWifi();

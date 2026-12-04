@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "injector_model.h"
 #include "injector_checks.h"
+#include "speed_density_base.h"
+#include "efi_interpolation.h"
 namespace {
 unsigned checks=0;
 uint32_t pulse=0;
@@ -59,4 +61,24 @@ unsigned runInjectorBench(){
     const float ms=inj.getInjectionDuration(0.010f);
     near(ms,2.8f);pulse=static_cast<uint32_t>(std::lround(ms*1000));
     return checks;
+}
+
+// Synthetic engine-load fixture, using upstream air mass, interpolation and injector model.
+// No real engine state, physical output or production ignition logic.
+uint32_t runInjectorLoadStep(unsigned step){
+    engineConfiguration->cylindersCount=8;
+    TestInjector inj;
+    inj.mode=INJ_None;
+    float result=0;
+    for(unsigned cyl=0;cyl<8;cyl++){
+        const float map=30.0f+float((step+cyl*7)%91);
+        const float ve=interpolateClamped(30,0.65f,120,0.95f,map);
+        const float air=SpeedDensityBase::getAirmassImpl(ve,map,300.0f);
+        const float lambda=interpolateClamped(30,1.0f,120,0.85f,map);
+        inj.lag=interpolateClamped(10,1.5f,14,0.8f,12.0f+float(step%3));
+        inj.prepare();
+        result=inj.getInjectionDuration(air/(14.7f*lambda));
+        if(!std::isfinite(result)||result<=0)std::abort();
+    }
+    return static_cast<uint32_t>(std::lround(result*1000));
 }
