@@ -80,7 +80,8 @@ uint32_t runInjectorLoadStep(unsigned step){
         inj.prepare();
         result=inj.getInjectionDuration(v8CycleFuel(air,12000,map,lambda));
         const float dwellMs=v8Dwell(12000,12.0f+float(step%3));
-        if(!std::isfinite(dwellMs)||dwellMs<=0)std::abort();
+        const float advance=v8Advance(12000,map,cyl);
+        if(!std::isfinite(dwellMs)||dwellMs<=0||!std::isfinite(advance))std::abort();
         if(!std::isfinite(result)||result<=0)std::abort();
     }
     return static_cast<uint32_t>(std::lround(result*1000));

@@ -433,6 +433,8 @@ angle_t IgnitionState::getSparkHardwareLatencyCorrection(){
 	return 0;
 }
 
+#endif // production-only trailing spark and hardware latency
+
 angle_t IgnitionState::getInterpolatedIgnitionAngle(const float rpm, const float ignitionLoad) {
 	return interpolate3d(
 		config->ignitionTable,
@@ -453,5 +455,4 @@ angle_t IgnitionState::getInterpolatedIgnitionTrim(
 	);
 }
 
-#endif // production-only trailing spark and table integration
 #endif // EFI_ENGINE_CONTROL

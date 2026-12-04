@@ -14,6 +14,7 @@
 #include "../../core_support/rpm_checks.h"
 #include "esp_heap_caps.h"
 #include "../../decoder_host/decoder_checks.h"
+unsigned runTle8888ProtocolChecks();
 void resetBenchAlarmStats();
 void printBenchTickStats();
 uint32_t benchAlarmEntryLateTicks();
@@ -132,7 +133,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R20 N16R8 bench (dual TLE8888 logical V8, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R21 N16R8 bench (V8 advance and TLE8888 SPI diagnostic transport, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
@@ -140,9 +141,10 @@ void bench(void*) {
     ESP_LOGI("rusEFI", "%u original engine calculation checks passed", mathChecks);
     injectorChecks = runInjectorBench();
     pulseUs = injectorBenchPulseUs();
-    ESP_LOGI("rusEFI","%u original fuel computer and dwell assertions passed",runV8MathChecks());
+    ESP_LOGI("rusEFI","%u original fuel computer, dwell, advance and trim assertions passed",runV8MathChecks());
     ESP_LOGI("rusEFI", "%u upstream injector math assertions passed; example pulse %u us", (unsigned)injectorChecks, (unsigned)pulseUs);
     stage = 2;publish();
+    ESP_LOGI("rusEFI","%u dual TLE8888 SPI protocol assertions passed (synthetic replies)",runTle8888ProtocolChecks());
     ESP_LOGI("rusEFI", "Starting trigger waveform checks");
     ESP_LOGI("rusEFI", "%u original trigger waveform checks passed", runTriggerBench());
     stage = 3;publish();

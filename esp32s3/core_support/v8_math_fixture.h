@@ -7,6 +7,12 @@ using temperature_t = float;
 extern float v8FixtureAfrAdder;
 extern float v8FixtureBattery;
 struct V8DwellConfig {
+    float ignitionRpmBins[3]={1000,6000,12000};
+    float ignitionLoadBins[3]={30,75,120};
+    float ignitionTable[3][3]={{20,30,40},{15,25,35},{10,20,30}};
+    float ignTrimRpmBins[2]={1000,12000};
+    float ignTrimLoadBins[2]={30,120};
+    struct Trim { float table[2][2]{}; } ignTrims[8]{};
     float ignitionDwellForCrankingMs=4;
     bool dwellDutyModeEnabled=false;
     float dwellDutyPercent=30;

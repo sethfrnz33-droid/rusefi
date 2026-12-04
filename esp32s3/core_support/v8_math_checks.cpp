@@ -33,6 +33,11 @@ float v8Dwell(float rpm,float battery){
     dwell.updateDwell(rpm,false);
     return dwell.getDwell();
 }
+float v8Advance(float rpm,float map,unsigned cylinder){
+    if(cylinder>=8)std::abort();
+    return IgnitionState::getInterpolatedIgnitionAngle(rpm,map)
+        + IgnitionState::getInterpolatedIgnitionTrim(cylinder,rpm,map);
+}
 unsigned runV8MathChecks(){
     checks=0;
     for(float stoich:{9.0f,14.7f})for(float lambda:{0.8f,1.0f,1.2f})for(float adder:{-1.0f,0.0f,1.0f}){
@@ -53,5 +58,14 @@ unsigned runV8MathChecks(){
     near(v8Dwell(12000,12),3);
     near(v8Dwell(6000,12),6);
     v8DwellConfig=V8DwellConfig{};
+    for(unsigned c=0;c<8;c++){
+        for(auto& row:v8DwellConfig.ignTrims[c].table)
+            for(auto& cell:row)cell=float(c)*0.25f;
+        for(float load:{30.f,52.5f,75.f,97.5f,120.f})
+            for(float rpm:{1000.f,3500.f,6000.f,9000.f,12000.f}){
+                const float base=20.f+(rpm<=6000.f?(rpm-1000.f)/500.f:10.f+(rpm-6000.f)/600.f)-(load-30.f)/9.f;
+                near(v8Advance(rpm,load,c),base+float(c)*0.25f);
+            }
+    }
     return checks;
 }
