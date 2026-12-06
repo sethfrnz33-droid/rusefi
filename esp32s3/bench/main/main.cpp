@@ -364,6 +364,7 @@ struct RampPlan {
 };
 RampPlan rampPlans[16]{};
 uint16_t rampActive=0;
+uint32_t rampCompletedMask=0;
 unsigned rampEdges=0,rampPeakPairs=0;
 bool rampFault=false;
 void wakeRampOwner(){
@@ -401,6 +402,7 @@ void rampPulseEdge(unsigned encoded){
     }else{
         if(!p.started||!(rampActive&mask))rampFault=true;
         p.actualClose=now;p.done=true;rampActive&=uint16_t(~mask);
+        rampCompletedMask|=uint32_t(1u)<<slot;
     }
     v8LogicalEdge(((p.channel%8)<<2)|((p.channel>=8)?2u:0u)|(close?0u:1u));
     ++rampEdges;
@@ -433,44 +435,44 @@ double rampTruthPhase(efitick_t stamp,double offset){
 // limiting the influence of individual late tooth callbacks.
 struct RampPhasePredictor {
     static constexpr unsigned N=23;
-    double angles[N]{},ticks[N]{},ratios[5]{};
-    double cumulativeAngle[N+1]{},cumulativeTicks[N+1]{};
+    float angles[N]{},ticks[N]{},ratios[5]{};
+    float cumulativeAngle[N+1]{},cumulativeTicks[N+1]{};
     unsigned head=0,count=0,ratioHead=0,ratioCount=0;
     bool ready=false;
-    double scale=1.0;
-    void observe(double angle,efitick_t elapsed){
+    float scale=1.0f;
+    void observe(float angle,efitick_t elapsed){
         if(!std::isfinite(angle)||angle<=0||elapsed<=0){ready=false;return;}
-        if(count==N&&std::fabs(angles[head]-angle)<0.1&&ticks[head]>0){
-            ratios[ratioHead]=double(elapsed)/ticks[head];
+        if(count==N&&std::fabs(angles[head]-angle)<0.1f&&ticks[head]>0){
+            ratios[ratioHead]=float(elapsed)/ticks[head];
             ratioHead=(ratioHead+1)%5;
             if(ratioCount<5)++ratioCount;
         }else if(count==N){ratioCount=0;ratioHead=0;}
-        angles[head]=angle;ticks[head]=double(elapsed);
+        angles[head]=angle;ticks[head]=float(elapsed);
         head=(head+1)%N;if(count<N)++count;
         ready=count==N&&ratioCount==5;
         if(!ready)return;
-        double sorted[5];
+        float sorted[5];
         for(unsigned i=0;i<5;i++)sorted[i]=ratios[i];
-        for(unsigned i=1;i<5;i++){double x=sorted[i];unsigned j=i;while(j&&sorted[j-1]>x){sorted[j]=sorted[j-1];--j;}sorted[j]=x;}
-        scale=std::clamp(sorted[2],0.90,1.10);
+        for(unsigned i=1;i<5;i++){float x=sorted[i];unsigned j=i;while(j&&sorted[j-1]>x){sorted[j]=sorted[j-1];--j;}sorted[j]=x;}
+        scale=std::clamp(sorted[2],0.90f,1.10f);
         cumulativeAngle[0]=cumulativeTicks[0]=0;
         for(unsigned i=0;i<N;i++){
             unsigned idx=(head+i)%N;
             cumulativeAngle[i+1]=cumulativeAngle[i]+angles[idx];
             cumulativeTicks[i+1]=cumulativeTicks[i]+ticks[idx]*scale;
         }
-        if(std::fabs(cumulativeAngle[N]-720.0)>0.2)ready=false;
+        if(std::fabs(cumulativeAngle[N]-720.0f)>0.2f)ready=false;
     }
-    double predict(double remaining,double ticksPerDegree)const{
-        const double baseline=remaining*ticksPerDegree;
+    float predict(float remaining,float ticksPerDegree)const{
+        const float baseline=remaining*ticksPerDegree;
         if(!ready||remaining<=0||remaining>cumulativeAngle[N])return baseline;
         unsigned lo=0,hi=N;
         while(lo+1<hi){unsigned mid=(lo+hi)/2;if(cumulativeAngle[mid]<=remaining)lo=mid;else hi=mid;}
-        const double fraction=(remaining-cumulativeAngle[lo])/(cumulativeAngle[hi]-cumulativeAngle[lo]);
-        const double profile=cumulativeTicks[lo]+fraction*(cumulativeTicks[hi]-cumulativeTicks[lo]);
+        const float fraction=(remaining-cumulativeAngle[lo])/(cumulativeAngle[hi]-cumulativeAngle[lo]);
+        const float profile=cumulativeTicks[lo]+fraction*(cumulativeTicks[hi]-cumulativeTicks[lo]);
         // Blend with local speed so abrupt, non-repeating transients do not
         // rely entirely on the previous cycle. No future generator data.
-        return 0.5*baseline+0.5*std::clamp(profile,0.90*baseline,1.10*baseline);
+        return 0.5f*baseline+0.5f*std::clamp(profile,0.90f*baseline,1.10f*baseline);
     }
 };
 void runContinuousV8Ramp(){
@@ -486,7 +488,7 @@ void runContinuousV8Ramp(){
             rampOffsets[k][j]=uint32_t(std::llround(double(period)*livePattern.fractions[j]));
     }
     liveRead=liveWrite=0;liveQueueHigh=0;liveFault=false;
-    rampConsumed=0;rampEdges=0;rampFault=false;rampLate=0;rampActive=0;rampPeakPairs=0;
+    rampConsumed=0;rampEdges=0;rampFault=false;rampLate=0;rampActive=0;rampPeakPairs=0;rampCompletedMask=0;
     for(auto& p:rampSlots)p=RampPulse{};
     for(auto& p:rampPlans)p=RampPlan{};
     rampOwner=xTaskGetCurrentTaskHandle();
@@ -527,12 +529,14 @@ void runContinuousV8Ramp(){
     const auto wallStart=esp_timer_get_time();
     // Release completed slots in task context. The ISR never uses floating point.
     auto collect=[&](){
-        for(unsigned s=0;s<32;s++){
+        for(;;){
             RampPulse p;
             {chibios_rt::CriticalSectionLocker lock;
-             if(!rampSlots[s].used||!rampSlots[s].done)continue;
-             if(rampOpenRecords[s].action||rampCloseRecords[s].action)std::abort();
-             p=rampSlots[s];rampSlots[s].used=false;}
+             if(!rampCompletedMask)break;
+             const unsigned s=unsigned(__builtin_ctz(rampCompletedMask));
+             if(!rampSlots[s].used||!rampSlots[s].done||rampOpenRecords[s].action||rampCloseRecords[s].action)std::abort();
+             p=rampSlots[s];rampSlots[s].used=false;
+             rampCompletedMask&=~(uint32_t(1u)<<s);}
             ++closed;++perChannel[p.channel];
             const auto a=p.actualOpen-p.open,b=p.actualClose-p.close;
             if(a<0||b<0||p.actualClose<=p.actualOpen)std::abort();
@@ -623,7 +627,7 @@ void runContinuousV8Ramp(){
                      snapshot=rampSlots[slot];}
                     if(!snapshot.used||snapshot.started||snapshot.done||snapshot.close!=plan.lastClose)continue;
                     const double remaining=snapshot.targetClosePhase-unwrapped;
-                    const auto newClose=stamp+efitick_t(std::llround(predictor.predict(remaining,ticksPerDegree)));
+                    const auto newClose=stamp+efitick_t(std::lround(predictor.predict(float(remaining),float(ticksPerDegree))));
                     const auto newOpen=newClose-(snapshot.close-snapshot.open);
                     const auto shift=newOpen-snapshot.open;
                     if(shift>=-US2NT(8)&&shift<=US2NT(8))continue;
@@ -659,7 +663,7 @@ void runContinuousV8Ramp(){
                 // Recalculate the absolute time from the latest tooth until
                 // the pair is committed. Already queued edges stay paired.
                 const double remaining=plan.endPhase-unwrapped;
-                const auto close=stamp+efitick_t(std::llround(predictor.predict(remaining,ticksPerDegree)));
+                const auto close=stamp+efitick_t(std::lround(predictor.predict(float(remaining),float(ticksPerDegree))));
                 const auto open=close-plan.width;
                 // Initial reservation uses the speed-dependent lead budget;
                 // subsequent pending-pair retiming remains unchanged.
@@ -705,7 +709,7 @@ void runContinuousV8Ramp(){
     for(unsigned i=0;i<16;i++)if(perChannel[i]!=rampPulses||rampPlans[i].queued!=rampPulses)std::abort();
     {chibios_rt::CriticalSectionLocker lock;
      if(rampFault||liveRead!=liveWrite||rampConsumed!=rampCycles*rampTeethPerCycle||
-        rampEdges!=32*rampPulses||v8Edges-edgesBefore!=rampEdges||rampActive||v8Shadow[0]||v8Shadow[1])std::abort();}
+        rampEdges!=32*rampPulses||v8Edges-edgesBefore!=rampEdges||rampActive||rampCompletedMask||v8Shadow[0]||v8Shadow[1])std::abort();}
     const unsigned polls=benchOutputPolls()-pollsBefore;
     ESP_LOGI("rusEFI","CONTINUOUS V8 RAMP PASS | teeth=%u | cycles/channel=%u | edges=%u | max RPM error=%.3f%% | end phase error=%.3f deg",
         rampConsumed,rampPulses,rampEdges,maxRpmError,maxPhaseError);
@@ -742,7 +746,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R32 N16R8 bench (ramp stage timing diagnostics, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R33 N16R8 bench (single precision predictor and completion mask, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
