@@ -351,6 +351,9 @@ struct RampPulse {
     double targetClosePhase=0;
 };
 RampPulse rampSlots[32]{};
+// Dedicated scheduling records only for the synthetic ramp. They are never
+// copied with the pulse snapshots and are reused only after both edges finish.
+scheduling_s rampOpenRecords[32]{},rampCloseRecords[32]{};
 struct RampPlan {
     unsigned queued=0;
     bool prepared=false;
@@ -402,6 +405,18 @@ void rampPulseEdge(unsigned encoded){
     ++rampEdges;
     if(close||rampFault)wakeRampOwner();
 }
+// Caller holds the existing recursive scheduler lock. Insert the closing
+// callback first; if opening cannot be queued, remove closing and fail the bench.
+// This is exclusively a memory-only fixture, not an actuator driver.
+bool queueRampPair(unsigned slot,efitick_t open,efitick_t close){
+    auto& scheduler=___engine.scheduler;
+    if(rampOpenRecords[slot].action||rampCloseRecords[slot].action||open<=getTimeNowNt()+US2NT(40)||close<=open)return false;
+    if(!scheduler.schedule("ramp-close",&rampCloseRecords[slot],close,action_s::make<rampPulseEdge>(slot*2+1)))return false;
+    if(open<=getTimeNowNt()+US2NT(16)||!scheduler.schedule("ramp-open",&rampOpenRecords[slot],open,action_s::make<rampPulseEdge>(slot*2))){
+        scheduler.cancel(&rampCloseRecords[slot]);return false;
+    }
+    return true;
+}
 // Independent waveform truth, only used to score completed pulses.
 // Speed is piecewise constant per generator cycle, with <=~6% changes.
 double rampTruthPhase(efitick_t stamp,double offset){
@@ -441,6 +456,7 @@ void runContinuousV8Ramp(){
     double maxEstimatorRpmError=0;
     double maxPhaseError=0,maxRpmError=0,maxPredictionPhaseError=0,maxDispatchPhaseError=0;
     unsigned worstChannel=0; double worstTarget=0,worstPredicted=0,worstActual=0;
+    unsigned retimedPairs=0,retimeGuardSkips=0,retimeOverlapSkips=0;
     uint32_t maxEdgeLate=0,maxWidthError=0,maxTaskDelay=0;
     efitick_t minCommitLead=INT64_MAX;
     rampStart=getTimeNowNt()+US2NT(5000);
@@ -452,6 +468,7 @@ void runContinuousV8Ramp(){
             RampPulse p;
             {chibios_rt::CriticalSectionLocker lock;
              if(!rampSlots[s].used||!rampSlots[s].done)continue;
+             if(rampOpenRecords[s].action||rampCloseRecords[s].action)std::abort();
              p=rampSlots[s];rampSlots[s].used=false;}
             ++closed;++perChannel[p.channel];
             const auto a=p.actualOpen-p.open,b=p.actualClose-p.close;
@@ -515,6 +532,33 @@ void runContinuousV8Ramp(){
             collect();
             for(unsigned i=0;i<16;i++){
                 auto& plan=rampPlans[i];
+                // Re-evaluate only the newest not-yet-opened synthetic pulse
+                // for this channel. Never change the duration of a pulse in flight.
+                for(unsigned slot=i*2;slot<i*2+2;slot++){
+                    RampPulse snapshot;
+                    {chibios_rt::CriticalSectionLocker lock;
+                     snapshot=rampSlots[slot];}
+                    if(!snapshot.used||snapshot.started||snapshot.done||snapshot.close!=plan.lastClose)continue;
+                    const double remaining=snapshot.targetClosePhase-unwrapped;
+                    const auto newClose=stamp+efitick_t(std::llround(remaining*ticksPerDegree));
+                    const auto newOpen=newClose-(snapshot.close-snapshot.open);
+                    const auto shift=newOpen-snapshot.open;
+                    if(shift>=-US2NT(8)&&shift<=US2NT(8))continue;
+                    chibios_rt::CriticalSectionLocker lock;
+                    auto& p=rampSlots[slot];
+                    if(!p.used||p.started||p.done||p.open!=snapshot.open||p.close!=snapshot.close)continue;
+                    const auto guard=getTimeNowNt()+US2NT(200);
+                    if(p.open<=guard||newOpen<=guard){++retimeGuardSkips;continue;}
+                    const auto& other=rampSlots[slot^1u];
+                    if(other.used&&!other.done&&newOpen<=other.close){++retimeOverlapSkips;continue;}
+                    if(!rampOpenRecords[slot].action||!rampCloseRecords[slot].action)std::abort();
+                    ___engine.scheduler.cancel(&rampOpenRecords[slot]);
+                    ___engine.scheduler.cancel(&rampCloseRecords[slot]);
+                    p.open=newOpen;p.close=newClose;
+                    if(!queueRampPair(slot,newOpen,newClose))std::abort();
+                    plan.lastClose=newClose;
+                    ++retimedPairs;
+                }
                 if(plan.queued==rampPulses)continue;
                 const bool ignition=i>=8;
                 const unsigned firing=i%8;
@@ -559,11 +603,8 @@ void runContinuousV8Ramp(){
                     p.used=true;p.channel=plan.channel;p.open=open;p.close=close;p.targetClosePhase=plan.endPhase;
                     unsigned pairs=0;for(const auto& x:rampSlots)if(x.used)++pairs;
                     rampPeakPairs=std::max(rampPeakPairs,pairs);
-                 }}
-                if(slot==32)std::abort();
-                const TimedAction pair[]={{open,action_s::make<rampPulseEdge>(slot*2)},
-                    {close,action_s::make<rampPulseEdge>(slot*2+1)}};
-                if(!___engine.scheduler.scheduleTogether("ramp-pair",pair,2))std::abort();
+                 }
+                 if(slot==32||!queueRampPair(slot,open,close))std::abort();}
                 plan.lastClose=close;++plan.queued;plan.prepared=false;
             }
         }
@@ -581,6 +622,7 @@ void runContinuousV8Ramp(){
         rampLate/4.0,maxTaskDelay/4.0,maxEdgeLate/4.0,maxWidthError/4.0,rampPeakPairs,(unsigned)liveQueueHigh,polls);
     ESP_LOGI("rusEFI","RAMP minimum committed opening lead=%.2f us",minCommitLead/4.0);
     ESP_LOGI("rusEFI","RAMP CAUSAL ESTIMATOR | max RPM error=%.3f%% | three decoded tooth intervals",maxEstimatorRpmError);
+    ESP_LOGI("rusEFI","RAMP RETIMING | pairs=%u | guard skips=%u | overlap skips=%u | frozen after opening",retimedPairs,retimeGuardSkips,retimeOverlapSkips);
     ESP_LOGI("rusEFI","RAMP PHASE BREAKDOWN | prediction max=%.3f deg | dispatch max=%.3f deg | worst channel=%u | target=%.3f | scheduled=%.3f | actual=%.3f",maxPredictionPhaseError,maxDispatchPhaseError,worstChannel,worstTarget,worstPredicted,worstActual);
     rampOwner=nullptr;
 }
@@ -606,7 +648,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R28 N16R8 bench (causal tooth interval prediction, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R29 N16R8 bench (pending synthetic pulse retiming, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
