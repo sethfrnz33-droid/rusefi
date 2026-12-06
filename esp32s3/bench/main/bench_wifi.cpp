@@ -10,6 +10,7 @@
 #include "esp_event.h"
 #include "esp_netif.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "nvs_flash.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -42,7 +43,11 @@ bool recvAll(int fd,uint8_t* p,size_t n) {
     while(n) {
         int k=recv(fd,p,n,0);
         if(k<0 && errno==EINTR) continue;
-        if(k<=0) return false;
+        if(k<=0) {
+            if(k==0) ESP_LOGI(tag,"TCP receive EOF");
+            else ESP_LOGW(tag,"TCP receive failed | errno=%d | remaining=%u",errno,unsigned(n));
+            return false;
+        }
         p+=k;n-=size_t(k);
     }
     return true;
@@ -52,7 +57,11 @@ bool sendAll(int fd,const void* data,size_t n) {
     while(n) {
         int k=send(fd,p,n,0);
         if(k<0 && errno==EINTR) continue;
-        if(k<=0) return false;
+        if(k<=0) {
+            if(k==0) ESP_LOGW(tag,"TCP send returned zero");
+            else ESP_LOGW(tag,"TCP send failed | errno=%d | remaining=%u",errno,unsigned(n));
+            return false;
+        }
         p+=k;n-=size_t(k);
     }
     return true;
@@ -70,7 +79,7 @@ bool stringReply(int fd,const char* s) {
 }
 uint32_t requests=0,outputPolls=0;
 portMUX_TYPE pollMux=portMUX_INITIALIZER_UNLOCKED;
-bool handle(int fd,const uint8_t* p,size_t n) {
+bool handle(int fd,const uint8_t* p,size_t n,bool& outputRequest) {
     ++requests;
     switch(p[0]) {
     case 'S': case 'Q': return n==1?stringReply(fd,signature):reply(fd,0x80);
@@ -83,6 +92,7 @@ bool handle(int fd,const uint8_t* p,size_t n) {
         if(p[0]=='O' && n==5) { off=le16(p+1);count=le16(p+3); }
         else if(n!=1) return reply(fd,0x80);
         if(off>outputSize || count>outputSize-off) return reply(fd,0x84);
+        outputRequest=true;
         portENTER_CRITICAL(&pollMux);
         ++outputPolls;
         portEXIT_CRITICAL(&pollMux);
@@ -104,21 +114,39 @@ bool handle(int fd,const uint8_t* p,size_t n) {
 }
 void client(int fd) {
     timeval timeout{5,0};
-    setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
-    setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof(timeout));
-    int yes=1;setsockopt(fd,IPPROTO_TCP,TCP_NODELAY,&yes,sizeof(yes));
+    if(setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout))!=0) ESP_LOGW(tag,"SO_RCVTIMEO failed: %d",errno);
+    if(setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof(timeout))!=0) ESP_LOGW(tag,"SO_SNDTIMEO failed: %d",errno);
+    int yes=1;
+    if(setsockopt(fd,IPPROTO_TCP,TCP_NODELAY,&yes,sizeof(yes))!=0) ESP_LOGW(tag,"TCP_NODELAY failed: %d",errno);
     uint8_t p[1024+4];
+    int64_t lastPollReceived=0,lastPollReplied=0;
+    unsigned otherFrames=0;
     while(true) {
+        const int64_t waitingSince=esp_timer_get_time();
         uint8_t h[2];
         if(!recvAll(fd,h,1)) return;
-        if(h[0]=='S'||h[0]=='Q') {if(!sendAll(fd,signature,sizeof(signature)))return;continue;}
-        if(h[0]=='F') {if(!sendAll(fd,"001",3))return;continue;}
+        const int64_t firstByte=esp_timer_get_time();
+        if(h[0]=='S'||h[0]=='Q') {++otherFrames;if(!sendAll(fd,signature,sizeof(signature)))return;continue;}
+        if(h[0]=='F') {++otherFrames;if(!sendAll(fd,"001",3))return;continue;}
         if(!recvAll(fd,h+1,1)) return;
         unsigned n=(unsigned(h[0])<<8)|h[1];
         if(!n||n>1024) return;
         if(!recvAll(fd,p,n+4)) return;
-        if(crc(p,n)!=be32(p+n)) {if(!reply(fd,0x82))return;continue;}
-        if(!handle(fd,p,n))return;
+        const int64_t received=esp_timer_get_time();
+        if(crc(p,n)!=be32(p+n)) {++otherFrames;ESP_LOGW(tag,"TCP frame CRC mismatch | bytes=%u",n);if(!reply(fd,0x82))return;continue;}
+        bool outputRequest=false;
+        if(!handle(fd,p,n,outputRequest))return;
+        const int64_t replied=esp_timer_get_time();
+        // Diagnostics are confined to core 0 and only logged for long delays.
+        // A successful send is an enqueue into TCP, not proof of peer receipt.
+        if(outputRequest){
+            if(lastPollReceived&&received-lastPollReceived>=250000){
+                ESP_LOGW(tag,"POLL GAP | request gap=%lld us | since prior reply=%lld us | first-byte wait=%lld us | frame remainder=%lld us | reply enqueue=%lld us | other frames=%u",
+                    (long long)(received-lastPollReceived),(long long)(received-lastPollReplied),(long long)(firstByte-waitingSince),(long long)(received-firstByte),(long long)(replied-received),otherFrames);
+            }
+            lastPollReceived=received;lastPollReplied=replied;otherFrames=0;
+        }else ++otherFrames;
+        if(replied-received>=250000) ESP_LOGW(tag,"SLOW REPLY | command=0x%02x | enqueue=%lld us",unsigned(p[0]),(long long)(replied-received));
     }
 }
 void server(void*) {
@@ -172,5 +200,8 @@ void startBenchWifi() {
     esp_netif_ip_info_t ip{};
     ESP_ERROR_CHECK(esp_netif_get_ip_info(ap,&ip));
     ESP_LOGI(tag,"AP %s, IP " IPSTR ", TCP %u (read-only)",ssid,IP2STR(&ip.ip),port);
-    if(xTaskCreatePinnedToCore(server,"ts_wifi",6144,nullptr,4,nullptr,0)!=pdPASS)abort();
+    // Bench experiment: give the socket service precedence over ordinary
+    // background tasks, while keeping it on core 0 below the Wi-Fi driver.
+    ESP_LOGI(tag,"TCP service priority=8 | core=0 | poll gap diagnostics enabled");
+    if(xTaskCreatePinnedToCore(server,"ts_wifi",6144,nullptr,8,nullptr,0)!=pdPASS)abort();
 }
