@@ -2,6 +2,10 @@
 #include <cstdarg>
 #include "esp_timer.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "second_tables.h"
+#include "extra_flash_pages.h"
 // Actual upstream binary tune structures. Proteus layout is a virtual ABI
 // fixture, not an ESP32 PCB pin mapping. Never apply this zero tune to outputs.
 persistent_config_container_s persistentState{};
@@ -29,8 +33,32 @@ unsigned runTuneAbiChecks(){
         for(unsigned bit=0;bit<8;bit++){
             bytes[i]^=1u<<bit;require(state.getCrc()!=state.crc);bytes[i]^=1u<<bit;
         }
+        if(i%544==0)vTaskDelay(1);
     }
     require(state.getCrc()==state.crc);state={};
+    return checks;
+}
+// Original extra-page CRC container, checked exhaustively in RAM, no storage writes.
+unsigned runPage4AbiChecks(){
+    ExtraPageContainer<page4_s,1> page{};
+    static_assert(sizeof(page)==1280);
+    static_assert(offsetof(decltype(page),data)==4);
+    static_assert(offsetof(decltype(page),crc)==1272);
+    unsigned checks=0;
+    auto require=[&](bool ok){++checks;if(!ok)std::abort();};
+    require(!page.isValid());
+    page.prepareForStorage();require(page.isValid());
+    auto* bytes=reinterpret_cast<unsigned char*>(&page.data);
+    for(size_t i=0;i<sizeof(page4_s);++i){
+        for(unsigned bit=0;bit<8;++bit){
+            bytes[i]^=1u<<bit;require(!page.isValid());bytes[i]^=1u<<bit;
+        }
+        if(i%32==0)vTaskDelay(1);
+    }
+    require(page.isValid());
+    ++page.version;require(!page.isValid());--page.version;
+    page.crc^=1;require(!page.isValid());page.crc^=1;
+    require(page.isValid());
     return checks;
 }
 extern "C" void app_main(){
@@ -38,5 +66,6 @@ extern "C" void app_main(){
     ESP_LOGI("rusEFI-runtime","CONFIG ABI | engine=%u | persistent=%u | container=%u",unsigned(sizeof(engine_configuration_s)),unsigned(sizeof(persistent_config_s)),unsigned(sizeof(persistent_config_container_s)));
     ESP_LOGI("rusEFI-runtime","TUNE ABI CRC PASS | assertions=%u",runTuneAbiChecks());
     ESP_LOGI("rusEFI-runtime","SENSOR REGISTRY PASS | assertions=%u",runSensorRegistryChecks());
+    ESP_LOGI("rusEFI-runtime","PAGE4 ABI CRC PASS | bytes=%u | assertions=%u",unsigned(sizeof(page4_s)),runPage4AbiChecks());
     ESP_LOGI("rusEFI-runtime","RUNTIME FOUNDATION PASS | engine controller not yet integrated");
 }

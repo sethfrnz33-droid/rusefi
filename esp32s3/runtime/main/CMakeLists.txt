@@ -9,3 +9,6 @@ idf_component_register(SRCS "runtime.cpp" "sensor_checks.cpp" "${F}/libfirmware/
 target_compile_features(${COMPONENT_LIB} PRIVATE cxx_std_20)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE META_GENERATED_H_OVERRIDE="rusefi_generated_proteus_f7.h" META_ENGINE_GENERATED_H_OVERRIDE="engine_configuration_generated_structures_proteus_f7.h" EFI_PROD_CODE=0 EFI_UNIT_TEST=0 EFI_SIMULATOR=0 EFI_TUNER_STUDIO=0)
 target_compile_options(${COMPONENT_LIB} PRIVATE -O2)
+
+# Board-specific page-4 ABI fixture must precede the shared generated directory.
+target_include_directories(${COMPONENT_LIB} BEFORE PRIVATE "${CMAKE_CURRENT_LIST_DIR}/generated_proteus_f7")

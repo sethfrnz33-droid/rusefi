@@ -21,3 +21,17 @@ The checks cover original persistent configuration CRC and representative single
 Use port_inventory.py --runtime build-runtime/compile_commands.json --bench path/to/bench/compile_commands.json --output inventory.json. Local audit tracked 410 application translation units, including optional/board-specific ones; 11 of 28 upstream sensor source files are native runtime build inputs. No engine-cycle or feature-module source is integrated into this new target yet. Compile input membership is not functional coverage, and cannot be used as a completion percentage.
 
 An actual Xtensa syntax probe including the upstream Engine header through this runtime pch fails first on missing thread_t, iomode_t, and callback type declarations (VoidInt, Void, VoidPtr). The native platform abstraction and complete upstream PCH dependencies are the next engine integration barrier. The uploaded firmware snapshot also lacks ext/lua/lapi.c and ext/lua/lua.h; the pinned Lua interpreter sources must be recovered. Production engine object, trigger/actuator dispatch, actual tune lifecycle/storage, Lua, CAN, full TunerStudio, and all remaining modules still need integration and functional execution. Do not infer full engine or Wi-Fi regression success from this runtime smoke test. The harsh transport runner remains in the separate bench.
+
+
+## R48 — secondary table ABI and Engine header probe
+
+The shared page_4_generated.h was generated for another board (700-byte layout). The native runtime now selects a separate Proteus F7 page-4 fixture with the original field declarations, correct 1268-byte page size and all 19 field offsets checked by static_assert against firmware/tunerstudio/generated/rusefi_proteus_f7.ini. The shared upstream header is unchanged. Actual upstream ExtraPageContainer CRC validation detected all 10144 individual data-bit corruptions and rejected corrupt version and CRC metadata. Both CRC test loops yield to the RTOS; initial non-yielding test logged a task watchdog warning, and the rebuilt yielding version completed without that warning. No watchdog settings were weakened.
+
+Local native build and emulator boot:
+- TUNE ABI CRC PASS | assertions=8387
+- SENSOR REGISTRY PASS | assertions=628
+- PAGE4 ABI CRC PASS | bytes=1268 | assertions=10150
+- RUNTIME FOUNDATION PASS | engine controller not yet integrated
+- Merged image SHA256 aa0dadf1240b53585d5de422171197b51defe321784a925767fca5fcf1243b9a
+
+The actual original Engine header passed the Xtensa syntax-only probe using declaration-only thread and GPIO types and the corrected secondary-table ABI. Two existing macro redefinition warnings remain (BIT and INTERPOLATION_A). Reproduce with python3 probe_engine.py build-runtime/compile_commands.json. The committed portable script adapts the locally executed probe; it has not been separately run verbatim. The probe does not construct Engine, link its methods, or implement the platform HAL. The next blocker is compiling/linking upstream engine.cpp and its dependencies. No production controller or physical outputs are enabled. No GitHub Actions.
