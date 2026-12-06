@@ -357,6 +357,7 @@ RampPulse rampSlots[32]{};
 scheduling_s rampOpenRecords[32]{},rampCloseRecords[32]{};
 struct RampPlan {
     unsigned queued=0;
+    unsigned newestSlot=32;
     bool prepared=false;
     unsigned channel=0;
     efitick_t width=0,lastClose=0;
@@ -364,7 +365,7 @@ struct RampPlan {
 };
 RampPlan rampPlans[16]{};
 uint16_t rampActive=0;
-uint32_t rampCompletedMask=0;
+uint32_t rampCompletedMask=0,rampPendingMask=0,rampUsedMask=0;
 unsigned rampEdges=0,rampPeakPairs=0;
 bool rampFault=false;
 void wakeRampOwner(){
@@ -399,6 +400,7 @@ void rampPulseEdge(unsigned encoded){
     if(!close){
         if(p.started||(rampActive&mask))rampFault=true;
         p.started=true;p.actualOpen=now;rampActive|=mask;
+        rampPendingMask&=~(uint32_t(1u)<<slot);
     }else{
         if(!p.started||!(rampActive&mask))rampFault=true;
         p.actualClose=now;p.done=true;rampActive&=uint16_t(~mask);
@@ -488,7 +490,7 @@ void runContinuousV8Ramp(){
             rampOffsets[k][j]=uint32_t(std::llround(double(period)*livePattern.fractions[j]));
     }
     liveRead=liveWrite=0;liveQueueHigh=0;liveFault=false;
-    rampConsumed=0;rampEdges=0;rampFault=false;rampLate=0;rampActive=0;rampPeakPairs=0;rampCompletedMask=0;
+    rampConsumed=0;rampEdges=0;rampFault=false;rampLate=0;rampActive=0;rampPeakPairs=0;rampCompletedMask=0;rampPendingMask=0;rampUsedMask=0;
     for(auto& p:rampSlots)p=RampPulse{};
     for(auto& p:rampPlans)p=RampPlan{};
     rampOwner=xTaskGetCurrentTaskHandle();
@@ -502,7 +504,7 @@ void runContinuousV8Ramp(){
     double phaseHistory[4]{};
     efitick_t stampHistory[4]{};
     unsigned historyCount=0;
-    double maxEstimatorRpmError=0;
+    float maxEstimatorRpmError=0;
     RampPhasePredictor predictor;
     efitick_t previousStamp=0;
     double phaseSum[2]{},phasePeak[2]{};
@@ -512,7 +514,8 @@ void runContinuousV8Ramp(){
     unsigned retimedPairs=0,retimeGuardSkips=0,retimeOverlapSkips=0;
     uint32_t maxEdgeLate=0,maxWidthError=0,maxTaskDelay=0;
     efitick_t minCommitLead=INT64_MAX;
-    double maxCommitHorizonUs=0;
+    float maxCommitHorizonUs=0;
+    unsigned pendingSnapshots=0;
     // R32: elapsed wall-time profiling, including ISR/preemption. No hot-path logging.
     uint32_t peakQueueAge=0,peakDecode=0,peakEstimate=0,peakCollect=0,peakPlan=0,peakWork=0,peakOuterCollect=0,peakNotify=0;
     unsigned profileCount=0,over435=0,peakPopDepth=0;
@@ -536,7 +539,8 @@ void runContinuousV8Ramp(){
              const unsigned s=unsigned(__builtin_ctz(rampCompletedMask));
              if(!rampSlots[s].used||!rampSlots[s].done||rampOpenRecords[s].action||rampCloseRecords[s].action)std::abort();
              p=rampSlots[s];rampSlots[s].used=false;
-             rampCompletedMask&=~(uint32_t(1u)<<s);}
+             rampCompletedMask&=~(uint32_t(1u)<<s);
+             rampUsedMask&=~(uint32_t(1u)<<s);}
             ++closed;++perChannel[p.channel];
             const auto a=p.actualOpen-p.open,b=p.actualClose-p.close;
             if(a<0||b<0||p.actualClose<=p.actualOpen)std::abort();
@@ -583,8 +587,8 @@ void runContinuousV8Ramp(){
             }
             previousStamp=stamp;
             const auto period=rampStarts[tooth/rampTeethPerCycle+1]-rampStarts[tooth/rampTeethPerCycle];
-            const double trueRpm=480000000.0/double(period);
-            const double rpmError=100.0*std::fabs(sample.rpm-trueRpm)/trueRpm;
+            const float trueRpm=480000000.0f/float(period);
+            const double rpmError=100.0f*std::fabs(float(sample.rpm)-trueRpm)/trueRpm;
             maxRpmError=std::max(maxRpmError,rpmError);
             if(rpmError>12.0)std::abort();
             maxTaskDelay=std::max(maxTaskDelay,uint32_t(getTimeNowNt()-stamp));
@@ -592,36 +596,41 @@ void runContinuousV8Ramp(){
             phaseHistory[historySlot]=unwrapped;
             stampHistory[historySlot]=stamp;
             ++historyCount;
-            double estimatedRpm=sample.rpm;
+            float estimatedRpm=sample.rpm;
             if(historyCount>=4){
                 const unsigned oldest=historyCount%4;
                 const auto elapsed=stamp-stampHistory[oldest];
                 const double angle=unwrapped-phaseHistory[oldest];
                 if(elapsed>0 && angle>0){
-                    const double candidate=240000000.0*angle/(360.0*double(elapsed));
-                    if(std::isfinite(candidate) && candidate>=0.85*sample.rpm && candidate<=1.15*sample.rpm)
+                    const float candidate=666666.6666667f*float(angle)/float(elapsed);
+                    if(std::isfinite(candidate) && candidate>=0.85f*sample.rpm && candidate<=1.15f*sample.rpm)
                         estimatedRpm=candidate;
                 }
             }
-            maxEstimatorRpmError=std::max(maxEstimatorRpmError,100.0*std::fabs(estimatedRpm-trueRpm)/trueRpm);
-            const double ticksPerDegree=240000000.0/(360.0*estimatedRpm);
+            maxEstimatorRpmError=std::max(maxEstimatorRpmError,100.0f*std::fabs(estimatedRpm-trueRpm)/trueRpm);
+            const float ticksPerDegree=666666.6666667f/estimatedRpm;
             // R30 hardware observed 2559 us tooth-to-planner delay. A fixed
             // 180-degree horizon is only 2500 us at 12000 RPM, before tooth
             // spacing is considered. Reserve a 4 ms task budget plus the
             // longest 60-degree gap of this synthetic wheel.
-            const double commitHorizon=std::max(180.0*ticksPerDegree,double(US2NT(4000))+60.0*ticksPerDegree);
-            maxCommitHorizonUs=std::max(maxCommitHorizonUs,commitHorizon/4.0);
+            const float commitHorizon=std::max(180.0f*ticksPerDegree,float(US2NT(4000))+60.0f*ticksPerDegree);
+            maxCommitHorizonUs=std::max(maxCommitHorizonUs,commitHorizon/4.0f);
             const unsigned rpm=std::clamp(static_cast<unsigned>(std::lround(sample.rpm)),1000u,12000u);
             const auto estimateEnd=getTimeNowNt();
             profileMax(peakEstimate,estimateEnd-decodeEnd);
             collect();
             const auto planStart=getTimeNowNt();
             profileMax(peakCollect,planStart-estimateEnd);
+            uint32_t pendingAtStart;
+            {chibios_rt::CriticalSectionLocker lock;pendingAtStart=rampPendingMask;}
             for(unsigned i=0;i<16;i++){
                 auto& plan=rampPlans[i];
                 // Re-evaluate only the newest not-yet-opened synthetic pulse
                 // for this channel. Never change the duration of a pulse in flight.
-                for(unsigned slot=i*2;slot<i*2+2;slot++){
+                // Only the latest pair can be retimed, and only if still pending.
+                // Snapshot the pending bitmap once per tooth, then revalidate under lock.
+                for(unsigned slot=plan.newestSlot;slot<32&&(pendingAtStart&(uint32_t(1u)<<slot));slot=32){
+                    ++pendingSnapshots;
                     RampPulse snapshot;
                     {chibios_rt::CriticalSectionLocker lock;
                      snapshot=rampSlots[slot];}
@@ -690,11 +699,12 @@ void runContinuousV8Ramp(){
                  if(slot<32){
                     auto& p=rampSlots[slot];p=RampPulse{};
                     p.used=true;p.channel=plan.channel;p.open=open;p.close=close;p.targetClosePhase=plan.endPhase;
-                    unsigned pairs=0;for(const auto& x:rampSlots)if(x.used)++pairs;
-                    rampPeakPairs=std::max(rampPeakPairs,pairs);
+                    rampUsedMask|=uint32_t(1u)<<slot;
+                    rampPendingMask|=uint32_t(1u)<<slot;
+                    rampPeakPairs=std::max(rampPeakPairs,unsigned(__builtin_popcount(rampUsedMask)));
                  }
                  if(slot==32||!queueRampPair(slot,open,close))std::abort();}
-                plan.lastClose=close;++plan.queued;plan.prepared=false;
+                plan.newestSlot=slot;plan.lastClose=close;++plan.queued;plan.prepared=false;
             }
             const auto finished=getTimeNowNt();
             const auto work=finished-workStart,planning=finished-planStart;
@@ -709,7 +719,7 @@ void runContinuousV8Ramp(){
     for(unsigned i=0;i<16;i++)if(perChannel[i]!=rampPulses||rampPlans[i].queued!=rampPulses)std::abort();
     {chibios_rt::CriticalSectionLocker lock;
      if(rampFault||liveRead!=liveWrite||rampConsumed!=rampCycles*rampTeethPerCycle||
-        rampEdges!=32*rampPulses||v8Edges-edgesBefore!=rampEdges||rampActive||rampCompletedMask||v8Shadow[0]||v8Shadow[1])std::abort();}
+        rampEdges!=32*rampPulses||v8Edges-edgesBefore!=rampEdges||rampActive||rampCompletedMask||rampPendingMask||rampUsedMask||v8Shadow[0]||v8Shadow[1])std::abort();}
     const unsigned polls=benchOutputPolls()-pollsBefore;
     ESP_LOGI("rusEFI","CONTINUOUS V8 RAMP PASS | teeth=%u | cycles/channel=%u | edges=%u | max RPM error=%.3f%% | end phase error=%.3f deg",
         rampConsumed,rampPulses,rampEdges,maxRpmError,maxPhaseError);
@@ -718,7 +728,8 @@ void runContinuousV8Ramp(){
     printRampProfile();
     ESP_LOGI("rusEFI","RAMP minimum committed opening lead=%.2f us",minCommitLead/4.0);
     ESP_LOGI("rusEFI","RAMP LEAD BUDGET | task budget=4000 us | max horizon=%.2f us | min angle=180 deg | gap allowance=60 deg",maxCommitHorizonUs);
-    ESP_LOGI("rusEFI","RAMP CAUSAL ESTIMATOR | max RPM error=%.3f%% | three decoded tooth intervals",maxEstimatorRpmError);
+    ESP_LOGI("rusEFI","RAMP CAUSAL ESTIMATOR | max RPM error=%.3f%% | three decoded tooth intervals",double(maxEstimatorRpmError));
+    ESP_LOGI("rusEFI","RAMP PLANNER SCANS | pending snapshots=%u | teeth=%u | one bitmap snapshot per tooth",pendingSnapshots,profileCount);
     ESP_LOGI("rusEFI","RAMP RETIMING | pairs=%u | guard skips=%u | overlap skips=%u | frozen after opening",retimedPairs,retimeGuardSkips,retimeOverlapSkips);
     ESP_LOGI("rusEFI","RAMP PHASE BY OUTPUT | injector mean=%.3f deg max=%.3f deg n=%u | ignition mean=%.3f deg max=%.3f deg n=%u",phaseSum[0]/phaseCount[0],phasePeak[0],phaseCount[0],phaseSum[1]/phaseCount[1],phasePeak[1],phaseCount[1]);
     ESP_LOGI("rusEFI","RAMP PHASE BREAKDOWN | prediction max=%.3f deg | dispatch max=%.3f deg | worst channel=%u | target=%.3f | scheduled=%.3f | actual=%.3f",maxPredictionPhaseError,maxDispatchPhaseError,worstChannel,worstTarget,worstPredicted,worstActual);
@@ -746,7 +757,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R33 N16R8 bench (single precision predictor and completion mask, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R34 N16R8 bench (pending bitmap and faster causal estimator, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
