@@ -59,3 +59,15 @@ set_source_files_properties("${V8_DWELL}" PROPERTIES COMPILE_DEFINITIONS "RUSEFI
 # Match the scheduler component's optimization level on the synthetic bench.
 # Keep IEEE floating-point behavior and all assertions: no fast-math or NDEBUG.
 target_compile_options(${COMPONENT_LIB} PRIVATE -O2)
+
+# Original sensor converter implementations, with bench-only diagnostic adapters.
+set(SENSOR_CONVERTERS "${F}/controllers/sensors/converters")
+target_sources(${COMPONENT_LIB} PRIVATE
+    "${SENSOR_CONVERTERS}/linear_func.cpp"
+    "${SENSOR_CONVERTERS}/resistance_func.cpp"
+    "${SENSOR_CONVERTERS}/identity_func.cpp"
+    "${S}/sensor_converter_checks.cpp")
+target_include_directories(${COMPONENT_LIB} PRIVATE "${SENSOR_CONVERTERS}"
+    "${F}/controllers/sensors" "${F}/controllers/sensors/core")
+set_source_files_properties("${SENSOR_CONVERTERS}/linear_func.cpp" PROPERTIES
+    COMPILE_OPTIONS "-include;${S}/pch.h;-include;${F}/util/math/efi_interpolation.h")

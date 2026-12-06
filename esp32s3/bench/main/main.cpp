@@ -17,6 +17,7 @@
 #include "esp_heap_caps.h"
 #include "../../decoder_host/decoder_checks.h"
 unsigned runTriggerInputQueueChecks();
+unsigned runSensorConverterChecks();
 unsigned runTle8888ProtocolChecks();
 unsigned runTle8888ManagementChecks();
 void resetBenchAlarmStats();
@@ -901,7 +902,8 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R45 N16R8 bench (TCP polling gap instrumentation, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R46 N16R8 bench (upstream sensor converter integration, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI","%u original sensor converter assertions passed",runSensorConverterChecks());
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
