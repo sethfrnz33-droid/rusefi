@@ -509,6 +509,7 @@ void runContinuousV8Ramp(){
     unsigned retimedPairs=0,retimeGuardSkips=0,retimeOverlapSkips=0;
     uint32_t maxEdgeLate=0,maxWidthError=0,maxTaskDelay=0;
     efitick_t minCommitLead=INT64_MAX;
+    double maxCommitHorizonUs=0;
     rampStart=getTimeNowNt()+US2NT(5000);
     if(!___engine.scheduler.schedule("ramp-tooth",nullptr,rampToothDue(0),action_s::make<rampToothEvent>(0u)))std::abort();
     const auto wallStart=esp_timer_get_time();
@@ -582,6 +583,12 @@ void runContinuousV8Ramp(){
             }
             maxEstimatorRpmError=std::max(maxEstimatorRpmError,100.0*std::fabs(estimatedRpm-trueRpm)/trueRpm);
             const double ticksPerDegree=240000000.0/(360.0*estimatedRpm);
+            // R30 hardware observed 2559 us tooth-to-planner delay. A fixed
+            // 180-degree horizon is only 2500 us at 12000 RPM, before tooth
+            // spacing is considered. Reserve a 4 ms task budget plus the
+            // longest 60-degree gap of this synthetic wheel.
+            const double commitHorizon=std::max(180.0*ticksPerDegree,double(US2NT(4000))+60.0*ticksPerDegree);
+            maxCommitHorizonUs=std::max(maxCommitHorizonUs,commitHorizon/4.0);
             const unsigned rpm=std::clamp(static_cast<unsigned>(std::lround(sample.rpm)),1000u,12000u);
             collect();
             for(unsigned i=0;i<16;i++){
@@ -632,11 +639,10 @@ void runContinuousV8Ramp(){
                 const double remaining=plan.endPhase-unwrapped;
                 const auto close=stamp+efitick_t(std::llround(predictor.predict(remaining,ticksPerDegree)));
                 const auto open=close-plan.width;
-                // Commit earlier than R25's original 90 degree horizon:
-                // the missing-tooth gap can consume 60 degrees of that lead.
-                // At 12000 RPM 180 degrees provides 2.5 ms before opening.
-                // The paired close and channel separation checks remain mandatory.
-                if(open-stamp>180.0*ticksPerDegree)continue;
+                // Initial reservation uses the speed-dependent lead budget;
+                // subsequent pending-pair retiming remains unchanged.
+                // Do not relax the minimum lead or overlap checks.
+                if(open-stamp>commitHorizon)continue;
                 const auto now=getTimeNowNt();
                 if(open<now+US2NT(80)){
                     ESP_LOGE("rusEFI","RAMP LEAD FAILURE | channel=%u | cycle=%u | tooth=%u | rpm=%.1f | phase=%.2f | lead=%.2f us | task delay=%.2f us",
@@ -675,6 +681,7 @@ void runContinuousV8Ramp(){
     ESP_LOGI("rusEFI","RAMP TIMING | tooth late=%.2f us | task delay=%.2f us | edge late=%.2f us | width error=%.2f us | peak pairs=%u | queue peak=%u | Wi-Fi polls=%u",
         rampLate/4.0,maxTaskDelay/4.0,maxEdgeLate/4.0,maxWidthError/4.0,rampPeakPairs,(unsigned)liveQueueHigh,polls);
     ESP_LOGI("rusEFI","RAMP minimum committed opening lead=%.2f us",minCommitLead/4.0);
+    ESP_LOGI("rusEFI","RAMP LEAD BUDGET | task budget=4000 us | max horizon=%.2f us | min angle=180 deg | gap allowance=60 deg",maxCommitHorizonUs);
     ESP_LOGI("rusEFI","RAMP CAUSAL ESTIMATOR | max RPM error=%.3f%% | three decoded tooth intervals",maxEstimatorRpmError);
     ESP_LOGI("rusEFI","RAMP RETIMING | pairs=%u | guard skips=%u | overlap skips=%u | frozen after opening",retimedPairs,retimeGuardSkips,retimeOverlapSkips);
     ESP_LOGI("rusEFI","RAMP PHASE BY OUTPUT | injector mean=%.3f deg max=%.3f deg n=%u | ignition mean=%.3f deg max=%.3f deg n=%u",phaseSum[0]/phaseCount[0],phasePeak[0],phaseCount[0],phaseSum[1]/phaseCount[1],phasePeak[1],phaseCount[1]);
@@ -703,7 +710,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R30 N16R8 bench (causal cycle profile prediction, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R31 N16R8 bench (speed-dependent synthetic scheduling lead, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
