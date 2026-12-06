@@ -526,6 +526,9 @@ void runContinuousV8Ramp(){
     float maxCommitHorizonUs=0;
     unsigned pendingSnapshots=0,staleRetimeSkips=0,fastRateSelections=0,strongTrendSelections=0;
     RampPulse worstPulse{};
+    struct RetimeStats {unsigned visits=0,small=0,guard=0,overlap=0,changed=0;};
+    RetimeStats retimeStats[32]{},worstRetimeStats{};
+    unsigned olderPairVisits=0;
     // R32: elapsed wall-time profiling, including ISR/preemption. No hot-path logging.
     uint32_t peakQueueAge=0,peakDecode=0,peakEstimate=0,peakCollect=0,peakPlan=0,peakWork=0,peakOuterCollect=0,peakNotify=0;
     unsigned profileCount=0,over435=0,peakPopDepth=0;
@@ -543,10 +546,10 @@ void runContinuousV8Ramp(){
     // Release completed slots in task context. The ISR never uses floating point.
     auto collect=[&](){
         for(;;){
-            RampPulse p;
+            RampPulse p;unsigned s=32;
             {chibios_rt::CriticalSectionLocker lock;
              if(!rampCompletedMask)break;
-             const unsigned s=unsigned(__builtin_ctz(rampCompletedMask));
+             s=unsigned(__builtin_ctz(rampCompletedMask));
              if(!rampSlots[s].used||!rampSlots[s].done||rampOpenRecords[s].action||rampCloseRecords[s].action)std::abort();
              p=rampSlots[s];rampSlots[s].used=false;
              rampCompletedMask&=~(uint32_t(1u)<<s);
@@ -564,7 +567,7 @@ void runContinuousV8Ramp(){
             const double error=std::fabs(actual-p.targetClosePhase);
             const unsigned kind=p.channel>=8?1u:0u;
             phaseSum[kind]+=error;phasePeak[kind]=std::max(phasePeak[kind],error);++phaseCount[kind];
-            if(error>maxPhaseError){maxPhaseError=error;worstChannel=p.channel;worstTarget=p.targetClosePhase;worstPredicted=predicted;worstActual=actual;worstPulse=p;}
+            if(error>maxPhaseError){maxPhaseError=error;worstChannel=p.channel;worstTarget=p.targetClosePhase;worstPredicted=predicted;worstActual=actual;worstPulse=p;worstRetimeStats=retimeStats[s];}
         }
     };
     while(rampConsumed<rampCycles*rampTeethPerCycle||closed<16*rampPulses){
@@ -664,28 +667,39 @@ void runContinuousV8Ramp(){
              else pendingAtStart=rampPendingMask;}
             for(unsigned i=0;i<16;i++){
                 auto& plan=rampPlans[i];
-                // Re-evaluate only the newest not-yet-opened synthetic pulse
-                // for this channel. Never change the duration of a pulse in flight.
-                // Only the latest pair can be retimed, and only if still pending.
-                // Snapshot the pending bitmap once per tooth, then revalidate under lock.
-                for(unsigned slot=plan.newestSlot;slot<32&&(pendingAtStart&(uint32_t(1u)<<slot));slot=32){
+                // Re-evaluate every pending pair in this channel, not just the
+                // newest reservation. Preserve both neighbor separation checks.
+                // The ISR clears pending bits when opening; revalidate under lock.
+                uint32_t candidates=pendingAtStart&(uint32_t(3u)<<(i*2));
+                while(candidates){
+                    const unsigned slot=unsigned(__builtin_ctz(candidates));
+                    candidates&=candidates-1;
                     ++pendingSnapshots;
                     RampPulse snapshot;
                     {chibios_rt::CriticalSectionLocker lock;
                      snapshot=rampSlots[slot];}
-                    if(!snapshot.used||snapshot.started||snapshot.done||snapshot.close!=plan.lastClose)continue;
+                    if(!snapshot.used||snapshot.started||snapshot.done)continue;
+                    const bool newest=slot==plan.newestSlot;
+                    if(!newest)++olderPairVisits;
+                    ++retimeStats[slot].visits;
                     const double remaining=snapshot.targetClosePhase-unwrapped;
                     const auto newClose=stamp+efitick_t(std::lround(predictTicks(remaining)));
                     const auto newOpen=newClose-(snapshot.close-snapshot.open);
                     const auto shift=newOpen-snapshot.open;
-                    if(shift>=-US2NT(8)&&shift<=US2NT(8))continue;
+                    const efitick_t threshold=US2NT(8);
+                    if(shift>=-threshold&&shift<=threshold){++retimeStats[slot].small;continue;}
                     chibios_rt::CriticalSectionLocker lock;
                     auto& p=rampSlots[slot];
                     if(!p.used||p.started||p.done||p.open!=snapshot.open||p.close!=snapshot.close)continue;
                     const auto guard=getTimeNowNt()+US2NT(200);
-                    if(p.open<=guard||newOpen<=guard){++retimeGuardSkips;continue;}
+                    if(p.open<=guard||newOpen<=guard){++retimeGuardSkips;++retimeStats[slot].guard;continue;}
                     const auto& other=rampSlots[slot^1u];
-                    if(other.used&&!other.done&&newOpen<=other.close){++retimeOverlapSkips;continue;}
+                    if(other.used&&!other.done){
+                        const bool otherEarlier=other.targetClosePhase<p.targetClosePhase;
+                        if((otherEarlier&&newOpen<=other.close)||(!otherEarlier&&newClose>=other.open)){
+                            ++retimeOverlapSkips;++retimeStats[slot].overlap;continue;
+                        }
+                    }
                     if(!rampOpenRecords[slot].action||!rampCloseRecords[slot].action)std::abort();
                     ___engine.scheduler.cancel(&rampOpenRecords[slot]);
                     ___engine.scheduler.cancel(&rampCloseRecords[slot]);
@@ -693,8 +707,8 @@ void runContinuousV8Ramp(){
                     p.lastPredictionTooth=tooth;p.lastPredictionStamp=stamp;
                     p.lastPredictionRpm=estimatedRpm;++p.predictionRevisions;
                     if(!queueRampPair(slot,newOpen,newClose))std::abort();
-                    plan.lastClose=newClose;
-                    ++retimedPairs;
+                    if(newest)plan.lastClose=newClose;
+                    ++retimedPairs;++retimeStats[slot].changed;
                 }
                 if(plan.queued==rampPulses)continue;
                 const bool ignition=i>=8;
@@ -738,7 +752,7 @@ void runContinuousV8Ramp(){
                 {chibios_rt::CriticalSectionLocker lock;
                  for(unsigned s=i*2;s<i*2+2;s++)if(!rampSlots[s].used){slot=s;break;}
                  if(slot<32){
-                    auto& p=rampSlots[slot];p=RampPulse{};
+                    auto& p=rampSlots[slot];p=RampPulse{};retimeStats[slot]=RetimeStats{};
                     p.used=true;p.channel=plan.channel;p.open=open;p.close=close;p.targetClosePhase=plan.endPhase;
                     p.lastPredictionTooth=tooth;p.lastPredictionStamp=stamp;p.lastPredictionRpm=estimatedRpm;
                     rampUsedMask|=uint32_t(1u)<<slot;
@@ -776,6 +790,7 @@ void runContinuousV8Ramp(){
     ESP_LOGI("rusEFI","RAMP PHASE BY OUTPUT | injector mean=%.3f deg max=%.3f deg n=%u | ignition mean=%.3f deg max=%.3f deg n=%u",phaseSum[0]/phaseCount[0],phasePeak[0],phaseCount[0],phaseSum[1]/phaseCount[1],phasePeak[1],phaseCount[1]);
     ESP_LOGI("rusEFI","RAMP PHASE BREAKDOWN | prediction max=%.3f deg | dispatch max=%.3f deg | worst channel=%u | target=%.3f | scheduled=%.3f | actual=%.3f",maxPredictionPhaseError,maxDispatchPhaseError,worstChannel,worstTarget,worstPredicted,worstActual);
     ESP_LOGI("rusEFI","RAMP WORST PULSE | channel=%u | last prediction tooth=%u | RPM=%.2f | revisions=%u | prediction-to-open=%.2f us | prediction-to-close=%.2f us | pulse width=%.2f us",worstPulse.channel,worstPulse.lastPredictionTooth,double(worstPulse.lastPredictionRpm),worstPulse.predictionRevisions,(worstPulse.open-worstPulse.lastPredictionStamp)/4.0,(worstPulse.close-worstPulse.lastPredictionStamp)/4.0,(worstPulse.close-worstPulse.open)/4.0);
+    ESP_LOGI("rusEFI","RAMP WORST RETIME | visits=%u | small shifts=%u | guard skips=%u | overlap skips=%u | changes=%u | older-pair visits total=%u",worstRetimeStats.visits,worstRetimeStats.small,worstRetimeStats.guard,worstRetimeStats.overlap,worstRetimeStats.changed,olderPairVisits);
     rampOwner=nullptr;
 }
 void stressEvent(unsigned index) {
@@ -800,7 +815,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R38 N16R8 bench (confidence-weighted cycle prediction, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R39 N16R8 bench (all pending synthetic pairs, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
