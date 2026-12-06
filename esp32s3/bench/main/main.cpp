@@ -796,6 +796,20 @@ void runContinuousV8Ramp(){
     ESP_LOGI("rusEFI","RAMP PHASE BREAKDOWN | prediction max=%.3f deg | dispatch max=%.3f deg | worst channel=%u | target=%.3f | scheduled=%.3f | actual=%.3f",maxPredictionPhaseError,maxDispatchPhaseError,worstChannel,worstTarget,worstPredicted,worstActual);
     ESP_LOGI("rusEFI","RAMP WORST PULSE | channel=%u | last prediction tooth=%u | RPM=%.2f | revisions=%u | prediction-to-open=%.2f us | prediction-to-close=%.2f us | pulse width=%.2f us",worstPulse.channel,worstPulse.lastPredictionTooth,double(worstPulse.lastPredictionRpm),worstPulse.predictionRevisions,(worstPulse.open-worstPulse.lastPredictionStamp)/4.0,(worstPulse.close-worstPulse.lastPredictionStamp)/4.0,(worstPulse.close-worstPulse.open)/4.0);
     ESP_LOGI("rusEFI","RAMP WORST RETIME | visits=%u | small shifts=%u | guard skips=%u | overlap skips=%u | changes=%u | older-pair visits total=%u",worstRetimeStats.visits,worstRetimeStats.small,worstRetimeStats.guard,worstRetimeStats.overlap,worstRetimeStats.changed,olderPairVisits);
+    // Independent post-run counterfactual: exact instantaneous speed at the
+    // last prediction, extrapolated at constant speed. Never feeds scheduling.
+    // This is a reference, not a lower bound on achievable prediction error.
+    const unsigned sourceCycle=worstPulse.lastPredictionTooth/rampTeethPerCycle;
+    if(sourceCycle>=rampCycles)std::abort();
+    const auto sourcePeriod=rampStarts[sourceCycle+1]-rampStarts[sourceCycle];
+    const double sourcePhase=rampTruthPhase(worstPulse.lastPredictionStamp,truthOffset);
+    const auto constantRateClose=worstPulse.lastPredictionStamp+efitick_t(std::llround((worstTarget-sourcePhase)*double(sourcePeriod)/720.0));
+    const double referenceError=rampTruthPhase(constantRateClose,truthOffset)-worstTarget;
+    const double actualOpeningPhase=rampTruthPhase(worstPulse.actualOpen,truthOffset);
+    const double actualClosingPhase=rampTruthPhase(worstPulse.actualClose,truthOffset);
+    const double sourceRpm=480000000.0/double(sourcePeriod);
+    const double pulseAverageRpm=(actualClosingPhase-actualOpeningPhase)*666666.6666667/double(worstPulse.actualClose-worstPulse.actualOpen);
+    ESP_LOGI("rusEFI","RAMP WORST REFERENCE | source RPM=%.2f | pulse average RPM=%.2f | constant-rate reference error=%+.3f deg | scheduled error=%+.3f deg | actual error=%+.3f deg | source cycle=%u",sourceRpm,pulseAverageRpm,referenceError,worstPredicted-worstTarget,worstActual-worstTarget,sourceCycle);
     rampOwner=nullptr;
 }
 void stressEvent(unsigned index) {
@@ -820,7 +834,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R40 N16R8 bench (pending corrections before reservations, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R41 N16R8 bench (independent worst-pulse reference, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
