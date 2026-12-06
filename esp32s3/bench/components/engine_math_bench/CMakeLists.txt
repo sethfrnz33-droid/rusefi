@@ -55,3 +55,7 @@ target_sources(${COMPONENT_LIB} PRIVATE "${V8_FUEL}" "${V8_DWELL}" "${S}/v8_math
 target_include_directories(${COMPONENT_LIB} PRIVATE "${F}/controllers/algo/ignition")
 set_source_files_properties("${V8_FUEL}" PROPERTIES COMPILE_DEFINITIONS "RUSEFI_V8_MATH_BENCH")
 set_source_files_properties("${V8_DWELL}" PROPERTIES COMPILE_DEFINITIONS "RUSEFI_V8_MATH_BENCH;RUSEFI_V8_DWELL_SOURCE")
+
+# Match the scheduler component's optimization level on the synthetic bench.
+# Keep IEEE floating-point behavior and all assertions: no fast-math or NDEBUG.
+target_compile_options(${COMPONENT_LIB} PRIVATE -O2)
