@@ -444,9 +444,10 @@ struct RampPhasePredictor {
     float angles[N]{},ticks[N]{},ratios[5]{};
     float cumulativeAngle[N+1]{},cumulativeTicks[N+1]{};
     unsigned head=0,count=0,ratioHead=0,ratioCount=0;
-    bool ready=false;
+    bool ready=false,strongTrend=false;
     float scale=1.0f;
     void observe(float angle,efitick_t elapsed){
+        strongTrend=false;
         if(!std::isfinite(angle)||angle<=0||elapsed<=0){ready=false;return;}
         if(count==N&&std::fabs(angles[head]-angle)<0.1f&&ticks[head]>0){
             ratios[ratioHead]=float(elapsed)/ticks[head];
@@ -468,17 +469,21 @@ struct RampPhasePredictor {
             cumulativeTicks[i+1]=cumulativeTicks[i]+ticks[idx]*scale;
         }
         if(std::fabs(cumulativeAngle[N]-720.0f)>0.2f)ready=false;
+        // Require a meaningful median trend and agreement of the middle
+        // three ratios before relying more strongly on the cycle history.
+        strongTrend=ready&&std::fabs(scale-1.0f)>0.025f&&sorted[3]-sorted[1]<0.02f;
     }
-    float predict(float remaining,float ticksPerDegree)const{
+    float predict(float remaining,float ticksPerDegree,bool fastRate)const{
         const float baseline=remaining*ticksPerDegree;
-        if(!ready||remaining<=0||remaining>cumulativeAngle[N])return baseline;
+        if(!ready||remaining<=0||remaining>cumulativeAngle[N]||(fastRate&&!strongTrend))return baseline;
         unsigned lo=0,hi=N;
         while(lo+1<hi){unsigned mid=(lo+hi)/2;if(cumulativeAngle[mid]<=remaining)lo=mid;else hi=mid;}
         const float fraction=(remaining-cumulativeAngle[lo])/(cumulativeAngle[hi]-cumulativeAngle[lo]);
         const float profile=cumulativeTicks[lo]+fraction*(cumulativeTicks[hi]-cumulativeTicks[lo]);
         // Blend with local speed so abrupt, non-repeating transients do not
         // rely entirely on the previous cycle. No future generator data.
-        return 0.5f*baseline+0.5f*std::clamp(profile,0.90f*baseline,1.10f*baseline);
+        const float weight=strongTrend?0.9f:0.5f;
+        return (1.0f-weight)*baseline+weight*std::clamp(profile,0.90f*baseline,1.10f*baseline);
     }
 };
 void runContinuousV8Ramp(){
@@ -519,7 +524,7 @@ void runContinuousV8Ramp(){
     uint32_t maxEdgeLate=0,maxWidthError=0,maxTaskDelay=0;
     efitick_t minCommitLead=INT64_MAX;
     float maxCommitHorizonUs=0;
-    unsigned pendingSnapshots=0,staleRetimeSkips=0,fastRateSelections=0;
+    unsigned pendingSnapshots=0,staleRetimeSkips=0,fastRateSelections=0,strongTrendSelections=0;
     RampPulse worstPulse{};
     // R32: elapsed wall-time profiling, including ISR/preemption. No hot-path logging.
     uint32_t peakQueueAge=0,peakDecode=0,peakEstimate=0,peakCollect=0,peakPlan=0,peakWork=0,peakOuterCollect=0,peakNotify=0;
@@ -634,8 +639,9 @@ void runContinuousV8Ramp(){
             }
             maxEstimatorRpmError=std::max(maxEstimatorRpmError,100.0f*std::fabs(estimatedRpm-trueRpm)/trueRpm);
             const float ticksPerDegree=666666.6666667f/estimatedRpm;
+            if(predictor.strongTrend)++strongTrendSelections;
             const auto predictTicks=[&](double remaining){
-                return fastRate?float(remaining)*ticksPerDegree:predictor.predict(float(remaining),ticksPerDegree);
+                return predictor.predict(float(remaining),ticksPerDegree,fastRate);
             };
             // R30 hardware observed 2559 us tooth-to-planner delay. A fixed
             // 180-degree horizon is only 2500 us at 12000 RPM, before tooth
@@ -764,7 +770,7 @@ void runContinuousV8Ramp(){
     printRampProfile();
     ESP_LOGI("rusEFI","RAMP minimum committed opening lead=%.2f us",minCommitLead/4.0);
     ESP_LOGI("rusEFI","RAMP LEAD BUDGET | task budget=4000 us | max horizon=%.2f us | min angle=180 deg | gap allowance=60 deg",maxCommitHorizonUs);
-    ESP_LOGI("rusEFI","RAMP CAUSAL ESTIMATOR | max RPM error=%.3f%% | two/three interval selection | fast selections=%u",double(maxEstimatorRpmError),fastRateSelections);
+    ESP_LOGI("rusEFI","RAMP CAUSAL ESTIMATOR | max RPM error=%.3f%% | two/three interval selection | fast selections=%u | consistent trend selections=%u",double(maxEstimatorRpmError),fastRateSelections,strongTrendSelections);
     ESP_LOGI("rusEFI","RAMP PLANNER SCANS | pending snapshots=%u | teeth=%u | stale retime passes skipped=%u",pendingSnapshots,profileCount,staleRetimeSkips);
     ESP_LOGI("rusEFI","RAMP RETIMING | pairs=%u | guard skips=%u | overlap skips=%u | frozen after opening",retimedPairs,retimeGuardSkips,retimeOverlapSkips);
     ESP_LOGI("rusEFI","RAMP PHASE BY OUTPUT | injector mean=%.3f deg max=%.3f deg n=%u | ignition mean=%.3f deg max=%.3f deg n=%u",phaseSum[0]/phaseCount[0],phasePeak[0],phaseCount[0],phaseSum[1]/phaseCount[1],phasePeak[1],phaseCount[1]);
@@ -794,7 +800,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R37 N16R8 bench (consistent recent-rate selection, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R38 N16R8 bench (confidence-weighted cycle prediction, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
