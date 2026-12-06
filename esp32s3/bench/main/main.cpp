@@ -1,5 +1,6 @@
 #include "pch.h"
 #include <cmath>
+#include <new>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
@@ -353,6 +354,7 @@ struct RampPulse {
     unsigned lastPredictionTooth=0;
     efitick_t lastPredictionStamp=0;
     float lastPredictionRpm=0;
+    double lastPredictionPhase=0;
     unsigned predictionRevisions=0;
 };
 RampPulse rampSlots[32]{};
@@ -528,6 +530,9 @@ void runContinuousV8Ramp(){
     RampPulse worstPulse{};
     struct RetimeStats {unsigned visits=0,small=0,guard=0,overlap=0,changed=0;};
     RetimeStats retimeStats[32]{},worstRetimeStats{};
+    struct CompletedRecord { RampPulse pulse; RetimeStats stats; };
+    auto* completedRecords=static_cast<CompletedRecord*>(heap_caps_malloc(sizeof(CompletedRecord)*16*rampPulses,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+    if(!completedRecords)std::abort();
     unsigned olderPairVisits=0;
     // R32: elapsed wall-time profiling, including ISR/preemption. No hot-path logging.
     uint32_t peakQueueAge=0,peakDecode=0,peakEstimate=0,peakCollect=0,peakPlan=0,peakWork=0,peakOuterCollect=0,peakNotify=0;
@@ -560,14 +565,9 @@ void runContinuousV8Ramp(){
             maxEdgeLate=std::max(maxEdgeLate,uint32_t(std::max(a,b)));
             const auto delta=(p.actualClose-p.actualOpen)-(p.close-p.open);
             maxWidthError=std::max(maxWidthError,uint32_t(delta<0?-delta:delta));
-            const double predicted=rampTruthPhase(p.close,truthOffset);
-            const double actual=rampTruthPhase(p.actualClose,truthOffset);
-            maxPredictionPhaseError=std::max(maxPredictionPhaseError,std::fabs(predicted-p.targetClosePhase));
-            maxDispatchPhaseError=std::max(maxDispatchPhaseError,std::fabs(actual-predicted));
-            const double error=std::fabs(actual-p.targetClosePhase);
-            const unsigned kind=p.channel>=8?1u:0u;
-            phaseSum[kind]+=error;phasePeak[kind]=std::max(phasePeak[kind],error);++phaseCount[kind];
-            if(error>maxPhaseError){maxPhaseError=error;worstChannel=p.channel;worstTarget=p.targetClosePhase;worstPredicted=predicted;worstActual=actual;worstPulse=p;worstRetimeStats=retimeStats[s];}
+            if(closed>16*rampPulses)std::abort();
+            // Store completed pulses for independent scoring after the timed run.
+            new (&completedRecords[closed-1]) CompletedRecord{p,retimeStats[s]};
         }
     };
     while(rampConsumed<rampCycles*rampTeethPerCycle||closed<16*rampPulses){
@@ -704,7 +704,7 @@ void runContinuousV8Ramp(){
                     ___engine.scheduler.cancel(&rampOpenRecords[slot]);
                     ___engine.scheduler.cancel(&rampCloseRecords[slot]);
                     p.open=newOpen;p.close=newClose;
-                    p.lastPredictionTooth=tooth;p.lastPredictionStamp=stamp;
+                    p.lastPredictionTooth=tooth;p.lastPredictionStamp=stamp;p.lastPredictionPhase=unwrapped;
                     p.lastPredictionRpm=estimatedRpm;++p.predictionRevisions;
                     if(!queueRampPair(slot,newOpen,newClose))std::abort();
                     if(newest)plan.lastClose=newClose;
@@ -759,7 +759,7 @@ void runContinuousV8Ramp(){
                  if(slot<32){
                     auto& p=rampSlots[slot];p=RampPulse{};retimeStats[slot]=RetimeStats{};
                     p.used=true;p.channel=plan.channel;p.open=open;p.close=close;p.targetClosePhase=plan.endPhase;
-                    p.lastPredictionTooth=tooth;p.lastPredictionStamp=stamp;p.lastPredictionRpm=estimatedRpm;
+                    p.lastPredictionTooth=tooth;p.lastPredictionStamp=stamp;p.lastPredictionPhase=unwrapped;p.lastPredictionRpm=estimatedRpm;
                     rampUsedMask|=uint32_t(1u)<<slot;
                     rampPendingMask|=uint32_t(1u)<<slot;
                     rampPeakPairs=std::max(rampPeakPairs,unsigned(__builtin_popcount(rampUsedMask)));
@@ -782,6 +782,38 @@ void runContinuousV8Ramp(){
      if(rampFault||liveRead!=liveWrite||rampConsumed!=rampCycles*rampTeethPerCycle||
         rampEdges!=32*rampPulses||v8Edges-edgesBefore!=rampEdges||rampActive||rampCompletedMask||rampPendingMask||rampUsedMask||v8Shadow[0]||v8Shadow[1])std::abort();}
     const unsigned polls=benchOutputPolls()-pollsBefore;
+    // Truth scoring is intentionally outside the timed planner loop. The
+    // alternative uses the same last causal observation, not future teeth;
+    // it is a prediction comparison, not a second scheduler execution.
+    double constantSum[2]{},constantPeak[2]{},profileSum[2]{},profilePeak[2]{};
+    unsigned actualAbove5[2]{},constantAbove5[2]{},constantCount[2]{};
+    for(unsigned index=0;index<closed;index++){
+        const auto& record=completedRecords[index];
+        const auto& p=record.pulse;
+            const double predicted=rampTruthPhase(p.close,truthOffset);
+            const double actual=rampTruthPhase(p.actualClose,truthOffset);
+            maxPredictionPhaseError=std::max(maxPredictionPhaseError,std::fabs(predicted-p.targetClosePhase));
+            maxDispatchPhaseError=std::max(maxDispatchPhaseError,std::fabs(actual-predicted));
+            const double error=std::fabs(actual-p.targetClosePhase);
+            const unsigned kind=p.channel>=8?1u:0u;
+            phaseSum[kind]+=error;phasePeak[kind]=std::max(phasePeak[kind],error);++phaseCount[kind];
+            if(error>maxPhaseError){maxPhaseError=error;worstChannel=p.channel;worstTarget=p.targetClosePhase;worstPredicted=predicted;worstActual=actual;worstPulse=p;worstRetimeStats=record.stats;}
+        if(!(p.lastPredictionRpm>0)||!std::isfinite(p.lastPredictionRpm))std::abort();
+        const auto alternative=p.lastPredictionStamp+efitick_t(std::llround((p.targetClosePhase-p.lastPredictionPhase)*666666.6666667/double(p.lastPredictionRpm)));
+        if(alternative>=rampStart&&alternative-rampStart<rampStarts[rampCycles]){
+            const double constantError=std::fabs(rampTruthPhase(alternative,truthOffset)-p.targetClosePhase);
+            constantSum[kind]+=constantError;constantPeak[kind]=std::max(constantPeak[kind],constantError);
+            ++constantCount[kind];if(constantError>5.0)++constantAbove5[kind];
+        }
+        const double profileError=std::fabs(predicted-p.targetClosePhase);
+        profileSum[kind]+=profileError;profilePeak[kind]=std::max(profilePeak[kind],profileError);
+        if(profileError>5.0)++actualAbove5[kind];
+    }
+    heap_caps_free(completedRecords);
+    if(constantCount[0]!=phaseCount[0]||constantCount[1]!=phaseCount[1])std::abort();
+    ESP_LOGI("rusEFI","RAMP CAUSAL BASELINE | injector mean=%.3f deg max=%.3f deg n=%u | ignition mean=%.3f deg max=%.3f deg n=%u",constantSum[0]/constantCount[0],constantPeak[0],constantCount[0],constantSum[1]/constantCount[1],constantPeak[1],constantCount[1]);
+    ESP_LOGI("rusEFI","RAMP PROFILE BASELINE | injector mean=%.3f deg max=%.3f deg n=%u | ignition mean=%.3f deg max=%.3f deg n=%u",profileSum[0]/phaseCount[0],profilePeak[0],phaseCount[0],profileSum[1]/phaseCount[1],profilePeak[1],phaseCount[1]);
+    ESP_LOGI("rusEFI","RAMP PREDICTION TAIL | injector >5deg: profile=%u constant=%u | ignition >5deg: profile=%u constant=%u",actualAbove5[0],constantAbove5[0],actualAbove5[1],constantAbove5[1]);
     ESP_LOGI("rusEFI","CONTINUOUS V8 RAMP PASS | teeth=%u | cycles/channel=%u | edges=%u | max RPM error=%.3f%% | end phase error=%.3f deg",
         rampConsumed,rampPulses,rampEdges,maxRpmError,maxPhaseError);
     ESP_LOGI("rusEFI","RAMP TIMING | tooth late=%.2f us | task delay=%.2f us | edge late=%.2f us | width error=%.2f us | peak pairs=%u | queue peak=%u | Wi-Fi polls=%u",
@@ -834,7 +866,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R41 N16R8 bench (independent worst-pulse reference, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R42 N16R8 bench (deferred phase scoring and causal baseline, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
