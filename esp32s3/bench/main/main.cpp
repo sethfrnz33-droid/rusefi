@@ -551,6 +551,7 @@ void runContinuousV8Ramp(bool smooth){
     efitick_t minCommitLead=INT64_MAX;
     float maxCommitHorizonUs=0;
     unsigned pendingSnapshots=0,backlogRetimePasses=0,fastRateSelections=0,strongTrendSelections=0;
+    unsigned reservationPrunes=0,reservationPredictions=0;
     RampPulse worstPulse{};
     struct RetimeStats {unsigned visits=0,small=0,guard=0,overlap=0,changed=0;};
     RetimeStats retimeStats[32]{},worstRetimeStats{};
@@ -756,6 +757,15 @@ void runContinuousV8Ramp(bool smooth){
                 // Recalculate the absolute time from the latest tooth until
                 // the pair is committed. Already queued edges stay paired.
                 const double remaining=plan.endPhase-unwrapped;
+                // The causal predictor never returns less than 90% of its
+                // positive constant-rate baseline. Use a conservative 89%
+                // bound plus a two-tick rounding margin to avoid evaluating
+                // reservations that cannot enter the unchanged commit window.
+                const float baseline=float(remaining)*ticksPerDegree;
+                if(remaining>0&&0.89f*baseline-float(plan.width)>commitHorizon+2.0f){
+                    ++reservationPrunes;continue;
+                }
+                ++reservationPredictions;
                 const auto close=stamp+efitick_t(std::lround(predictTicks(remaining)));
                 const auto open=close-plan.width;
                 // Initial reservation uses the speed-dependent lead budget;
@@ -847,6 +857,7 @@ void runContinuousV8Ramp(bool smooth){
     ESP_LOGI("rusEFI","RAMP LEAD BUDGET | task budget=4000 us | max horizon=%.2f us | min angle=180 deg | gap allowance=60 deg",maxCommitHorizonUs);
     ESP_LOGI("rusEFI","RAMP CAUSAL ESTIMATOR | max RPM error=%.3f%% | two/three interval selection | fast selections=%u | consistent trend selections=%u",double(maxEstimatorRpmError),fastRateSelections,strongTrendSelections);
     ESP_LOGI("rusEFI","RAMP PLANNER SCANS | pending snapshots=%u | teeth=%u | backlog passes serviced=%u",pendingSnapshots,profileCount,backlogRetimePasses);
+    ESP_LOGI("rusEFI","RAMP RESERVATION WORK | lower-bound skips=%u | full predictions=%u",reservationPrunes,reservationPredictions);
     ESP_LOGI("rusEFI","RAMP RETIMING | pairs=%u | guard skips=%u | overlap skips=%u | frozen after opening",retimedPairs,retimeGuardSkips,retimeOverlapSkips);
     ESP_LOGI("rusEFI","RAMP PHASE BY OUTPUT | injector mean=%.3f deg max=%.3f deg n=%u | ignition mean=%.3f deg max=%.3f deg n=%u",phaseSum[0]/phaseCount[0],phasePeak[0],phaseCount[0],phaseSum[1]/phaseCount[1],phasePeak[1],phaseCount[1]);
     ESP_LOGI("rusEFI","RAMP PHASE BREAKDOWN | prediction max=%.3f deg | dispatch max=%.3f deg | worst channel=%u | target=%.3f | scheduled=%.3f | actual=%.3f",maxPredictionPhaseError,maxDispatchPhaseError,worstChannel,worstTarget,worstPredicted,worstActual);
@@ -890,7 +901,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R43 N16R8 bench (stepped and continuous RPM validation, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R44 N16R8 bench (conservative future reservation pruning, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
