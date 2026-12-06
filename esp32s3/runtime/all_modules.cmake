@@ -15,9 +15,9 @@ target_include_directories(rusefi_all_modules PRIVATE ${FOUNDATION_INCLUDES})
 target_compile_definitions(rusefi_all_modules PRIVATE ${FOUNDATION_DEFINES})
 target_compile_options(rusefi_all_modules PRIVATE ${FOUNDATION_OPTIONS})
 target_compile_features(rusefi_all_modules PRIVATE cxx_std_20)
-target_link_libraries(rusefi_all_modules PRIVATE idf::freertos idf::esp_timer idf::nvs_flash idf::esp_wifi idf::lwip idf::esp_driver_gpio idf::esp_driver_gptimer idf::driver)
+target_link_libraries(rusefi_all_modules PRIVATE idf::freertos idf::esp_timer idf::nvs_flash idf::esp_wifi idf::lwip idf::esp_driver_gpio idf::esp_driver_gptimer idf::driver idf::fatfs)
 # Include original header directories, not alternate-board HAL implementations.
-foreach(subdir controllers util hw_layer init console ext_algo development libfirmware/util/include)
+foreach(subdir controllers util hw_layer init console ext_algo development libfirmware/util/include config/engines)
     file(GLOB_RECURSE headers CONFIGURE_DEPENDS "${F}/${subdir}/*.h" "${F}/${subdir}/*.hpp")
     foreach(header IN LISTS headers)
         get_filename_component(dir "${header}" DIRECTORY)
@@ -27,13 +27,14 @@ foreach(subdir controllers util hw_layer init console ext_algo development libfi
     endforeach()
 endforeach()
 list(REMOVE_DUPLICATES extra_includes)
-target_include_directories(rusefi_all_modules PRIVATE ${extra_includes}
+target_include_directories(rusefi_all_modules PRIVATE "${CMAKE_CURRENT_LIST_DIR}" ${extra_includes}
     "${F}/config/boards" "${F}/hw_layer/ports/esp32s3" "${F}/live_data_generated")
 target_include_directories(rusefi_all_modules BEFORE PRIVATE "${CMAKE_CURRENT_LIST_DIR}/main/generated_proteus_f7")
 target_compile_options(rusefi_all_modules PRIVATE -include "${CMAKE_CURRENT_LIST_DIR}/engine_compile_pch.h" -fmax-errors=8)
 # Enable optional registered modules together rather than omit blocked modules.
 # Runtime PROD/TS flags remain off; this is explicitly an object-only gate.
 target_compile_definitions(rusefi_all_modules PRIVATE
+    RUSEFI_ALL_MODULE_COMPILE_ONLY=1 EFI_TOOTH_LOGGER_STATICBUFFER_COUNT=4
     EFI_ENGINE_CONTROL=1 EFI_SHAFT_POSITION_INPUT=1 EFI_SIGNAL_EXECUTOR_ONE_TIMER=1
     EFI_IDLE_CONTROL=1 EFI_HPFP=1 EFI_ALTERNATOR_CONTROL=1 EFI_HD_ACR=1
     EFI_VVT_PID=1 EFI_BOOST_CONTROL=1 EFI_LAUNCH_CONTROL=1 EFI_LTFT_CONTROL=1

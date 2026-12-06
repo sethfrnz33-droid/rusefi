@@ -7,6 +7,11 @@
 
 #pragma once
 
+#if defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
+// Object audit only: never select the mock transport or a fake-success driver.
+#define HAS_CAN_FRAME 1
+#include "all_module_can_declarations.h"
+#else
 #define HAS_CAN_FRAME (EFI_SIMULATOR || HAL_USE_CAN || EFI_UNIT_TEST)
 
 #if EFI_UNIT_TEST || !EFI_CAN_SUPPORT
@@ -16,6 +21,7 @@
 #if !EFI_UNIT_TEST
 #include "hal.h"
 #endif // EFI_UNIT_TEST
+#endif
 
 #if EFI_SIMULATOR || EFI_UNIT_TEST
 // todo: smarter typedef declaration?

@@ -1,0 +1,217 @@
+{
+  "revision": "R52",
+  "scope": "Offline independent object compilation replay using restored R45 source snapshot, R51 reconstructed runtime PCH and feature flags, SDK 5.3.1 compile database from bench. Compiler GNU Xtensa 13.2.0. NOT complete target linkage. Runtime PROD and TUNER_STUDIO remain disabled. Compile-only declarations do not implement runtime behavior. Exact committed CMake target not rerun.",
+  "controller_sources": 216,
+  "attempted": 216,
+  "object_compiled": 165,
+  "failed": 51,
+  "registered_modules": 47,
+  "standalone_validated": 1,
+  "full_engine_integrated": 0,
+  "failures": [
+    {
+      "source": "controllers/actuators/alternator_controller.cpp",
+      "first_blocker": "runAndScheduleNext / timer types"
+    },
+    {
+      "source": "controllers/actuators/boost_control.cpp",
+      "first_blocker": "Pid::postState"
+    },
+    {
+      "source": "controllers/actuators/electronic_throttle.cpp",
+      "first_blocker": "convertVoltageTo10bitADC"
+    },
+    {
+      "source": "controllers/actuators/idle_hardware.cpp",
+      "first_blocker": "UTILITY_THREAD_STACK_SIZE"
+    },
+    {
+      "source": "controllers/algo/engine_configuration.cpp",
+      "first_blocker": "MSG_OK"
+    },
+    {
+      "source": "controllers/algo/engine_type_impl.cpp",
+      "first_blocker": "board_id/qc_stim_meta.h"
+    },
+    {
+      "source": "controllers/algo/launch_control.cpp",
+      "first_blocker": "efiReadPin"
+    },
+    {
+      "source": "controllers/algo/nitrous_controller.cpp",
+      "first_blocker": "efiReadPin"
+    },
+    {
+      "source": "controllers/algo/nmea.cpp",
+      "first_blocker": "ambiguous atoff"
+    },
+    {
+      "source": "controllers/algo/shift_torque_reduction_controller.cpp",
+      "first_blocker": "efiReadPin"
+    },
+    {
+      "source": "controllers/bench_test.cpp",
+      "first_blocker": "can_common.h"
+    },
+    {
+      "source": "controllers/can/can_bench_test.cpp",
+      "first_blocker": "can_common.h"
+    },
+    {
+      "source": "controllers/can/can_dash.cpp",
+      "first_blocker": "time_msecs_t"
+    },
+    {
+      "source": "controllers/can/can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/can/can_tx.cpp",
+      "first_blocker": "stack root macros / ChibiOS time"
+    },
+    {
+      "source": "controllers/can/isotp/isotp.cpp",
+      "first_blocker": "threads_queue_t"
+    },
+    {
+      "source": "controllers/can/rusefi_wideband.cpp",
+      "first_blocker": "ch.h"
+    },
+    {
+      "source": "controllers/core/error_handling.cpp",
+      "first_blocker": "chVTSetAny / virtual timer"
+    },
+    {
+      "source": "controllers/core/main_loop.cpp",
+      "first_blocker": "CCM_OPTIONAL"
+    },
+    {
+      "source": "controllers/engine_controller.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller_misc.cpp",
+      "first_blocker": "incomplete tskTaskControlBlock"
+    },
+    {
+      "source": "controllers/engine_cycle/main_trigger_callback.cpp",
+      "first_blocker": "hasLotsOfRemainingStack"
+    },
+    {
+      "source": "controllers/extra_flash_pages.cpp",
+      "first_blocker": "static assertion"
+    },
+    {
+      "source": "controllers/gauges/past_codes.cpp",
+      "first_blocker": "chsnprintf"
+    },
+    {
+      "source": "controllers/lua/generated/output_lookup_generated.cpp",
+      "first_blocker": "EFI_ERROR_CODE"
+    },
+    {
+      "source": "controllers/lua/generated/value_lookup_generated.cpp",
+      "first_blocker": "EFI_ERROR_CODE"
+    },
+    {
+      "source": "controllers/lua/lua.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_class_adapters.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_config_page.cpp",
+      "first_blocker": "static assertion"
+    },
+    {
+      "source": "controllers/lua/lua_heap.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_ext.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_registry.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_util.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/value_lookup.cpp",
+      "first_blocker": "EFI_ERROR_CODE"
+    },
+    {
+      "source": "controllers/lua/value_lookup_stubs.cpp",
+      "first_blocker": "EFI_ERROR_CODE"
+    },
+    {
+      "source": "controllers/modules/ethernet_console/ethernet_console.cpp",
+      "first_blocker": "lwipthread.h"
+    },
+    {
+      "source": "controllers/persistent_store.cpp",
+      "first_blocker": "CCM_OPTIONAL"
+    },
+    {
+      "source": "controllers/sensors/impl/AemXSeriesLambda.cpp",
+      "first_blocker": "wideband_firmware/for_rusefi/wideband_can.h"
+    },
+    {
+      "source": "controllers/sensors/impl/ego.cpp",
+      "first_blocker": "ExpAverage"
+    },
+    {
+      "source": "controllers/sensors/sensor_info_printing.cpp",
+      "first_blocker": "MSG_OK"
+    },
+    {
+      "source": "controllers/settings.cpp",
+      "first_blocker": "static assertion"
+    },
+    {
+      "source": "controllers/storage.cpp",
+      "first_blocker": "mcuCanFlashWhileRunning"
+    },
+    {
+      "source": "controllers/system/efi_gpio.cpp",
+      "first_blocker": "isHwQcMode"
+    },
+    {
+      "source": "controllers/system/periodic_task.cpp",
+      "first_blocker": "runAndScheduleNext / timer types"
+    },
+    {
+      "source": "controllers/system/timer/event_queue.cpp",
+      "first_blocker": "UNIT_TEST_BUSY_WAIT_CALLBACK"
+    },
+    {
+      "source": "controllers/system/timer/single_timer_executor.cpp",
+      "first_blocker": "chVTSetAny / virtual timer"
+    },
+    {
+      "source": "controllers/tcu/gc_generic.cpp",
+      "first_blocker": "efiReadPin"
+    },
+    {
+      "source": "controllers/tcu/tc_4.cpp",
+      "first_blocker": "possibly uninitialized pcts"
+    },
+    {
+      "source": "controllers/trigger/trigger_decoder.cpp",
+      "first_blocker": "EFI_ERROR_CODE"
+    }
+  ]
+}

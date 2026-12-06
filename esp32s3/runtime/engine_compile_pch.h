@@ -12,6 +12,12 @@ using ioportmask_t=uint32_t;
 #include <rusefi/timer.h>
 #define PUBLIC_API_WEAK __attribute__((weak))
 #include "single_timer_executor.h"
+#if defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
+#include "all_module_platform_declarations.h"
+#include "eficonsole.h"
+#include "all_module_can_declarations.h"
+#include "thread_priority.h"
+#endif
 #include "engine.h"
 #include "map.h"
 #include "engine_math.h"
