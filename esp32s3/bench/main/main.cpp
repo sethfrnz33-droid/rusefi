@@ -343,6 +343,8 @@ void runLiveV8Bench(){
 constexpr unsigned rampCycles=108,rampPulses=90,rampTeethPerCycle=23;
 efitick_t rampStarts[rampCycles+1]{},rampStart=0;
 uint32_t rampOffsets[rampCycles][rampTeethPerCycle]{};
+float rampTruthRpmStart[rampCycles]{},rampTruthRpmDelta[rampCycles]{};
+double rampTruthRatio[rampCycles]{};
 TaskHandle_t rampOwner=nullptr;
 unsigned rampConsumed=0;
 uint32_t rampLate=0;
@@ -435,7 +437,10 @@ double rampTruthPhase(efitick_t stamp,double offset){
     if(t<0||t>=rampStarts[rampCycles])std::abort();
     unsigned lo=0,hi=rampCycles;
     while(lo+1<hi){const unsigned mid=(lo+hi)/2;if(rampStarts[mid]<=t)lo=mid;else hi=mid;}
-    return 720.0*(double(lo)+double(t-rampStarts[lo])/double(rampStarts[lo+1]-rampStarts[lo]))-offset;
+    const double u=double(t-rampStarts[lo])/double(rampStarts[lo+1]-rampStarts[lo]);
+    const double d=rampTruthRatio[lo];
+    const double fraction=std::fabs(d)<1e-9?u:std::expm1(u*std::log1p(d))/d;
+    return 720.0*(double(lo)+fraction)-offset;
 }
 // Causal cycle-profile predictor for the memory-only ramp fixture. The
 // interval ring uses decoded angle increments and observed timestamps only.
@@ -488,17 +493,36 @@ struct RampPhasePredictor {
         return (1.0f-weight)*baseline+weight*std::clamp(profile,0.90f*baseline,1.10f*baseline);
     }
 };
-void runContinuousV8Ramp(){
+void runContinuousV8Ramp(bool smooth){
     if(livePattern.count!=rampTeethPerCycle)std::abort();
     resetLiveV8Decoder();
-    for(unsigned k=0;k<rampCycles;k++){
-        // 1000 -> 12000 -> 1000 RPM in logarithmic cycle-to-cycle steps.
+    ESP_LOGI("rusEFI","RAMP WAVEFORM | %s | same channel/pulse counts and timing checks",smooth?"continuous RPM":"original stepped RPM");
+    auto rpmAtBoundary=[](unsigned k){
         const double factor=k<8?0.0:k<48?double(k-8)/40.0:k<56?1.0:k<96?double(96-k)/40.0:0.0;
-        const double rpm=1000.0*std::pow(12.0,factor);
-        const auto period=efitick_t(std::llround(480000000.0/rpm));
+        return 1000.0*std::pow(12.0,factor);
+    };
+    rampStarts[0]=0;
+    for(unsigned k=0;k<rampCycles;k++){
+        // Preserve the original stepped fixture exactly. The additional fixture
+        // interpolates RPM continuously as a function of crank angle, using
+        // the analytic time integral and its inverse for independent scoring.
+        const double rpm=rpmAtBoundary(k);
+        const double d=smooth?rpmAtBoundary(k+1)/rpm-1.0:0.0;
+        const bool varying=std::fabs(d)>=1e-9;
+        const double logRatio=varying?std::log1p(d):0.0;
+        const double integral=varying?logRatio/d:1.0;
+        const auto period=efitick_t(std::llround(480000000.0/rpm*integral));
         rampStarts[k+1]=rampStarts[k]+period;
-        for(unsigned j=0;j<rampTeethPerCycle;j++)
-            rampOffsets[k][j]=uint32_t(std::llround(double(period)*livePattern.fractions[j]));
+        rampTruthRatio[k]=d;
+        const double normalizedRpm=480000000.0/double(period)*integral;
+        rampTruthRpmStart[k]=varying?float(normalizedRpm):480000000.0f/float(period);
+        rampTruthRpmDelta[k]=float(normalizedRpm*d);
+        for(unsigned j=0;j<rampTeethPerCycle;j++){
+            const double fraction=livePattern.fractions[j];
+            const double u=varying?std::log1p(d*fraction)/logRatio:fraction;
+            rampOffsets[k][j]=uint32_t(std::llround(double(period)*u));
+            if(j&&rampOffsets[k][j]<=rampOffsets[k][j-1])std::abort();
+        }
     }
     liveRead=liveWrite=0;liveQueueHigh=0;liveFault=false;
     rampConsumed=0;rampEdges=0;rampFault=false;rampLate=0;rampActive=0;rampPeakPairs=0;rampCompletedMask=0;rampPendingMask=0;rampUsedMask=0;
@@ -599,8 +623,8 @@ void runContinuousV8Ramp(){
                 if(std::fabs(rawPhase-truthOffset-unwrapped)>0.1)std::abort();
             }
             previousStamp=stamp;
-            const auto period=rampStarts[tooth/rampTeethPerCycle+1]-rampStarts[tooth/rampTeethPerCycle];
-            const float trueRpm=480000000.0f/float(period);
+            const unsigned truthCycle=tooth/rampTeethPerCycle;
+            const float trueRpm=rampTruthRpmStart[truthCycle]+rampTruthRpmDelta[truthCycle]*float(livePattern.fractions[tooth%rampTeethPerCycle]);
             const double rpmError=100.0f*std::fabs(float(sample.rpm)-trueRpm)/trueRpm;
             maxRpmError=std::max(maxRpmError,rpmError);
             if(rpmError>12.0)std::abort();
@@ -833,13 +857,13 @@ void runContinuousV8Ramp(){
     // This is a reference, not a lower bound on achievable prediction error.
     const unsigned sourceCycle=worstPulse.lastPredictionTooth/rampTeethPerCycle;
     if(sourceCycle>=rampCycles)std::abort();
-    const auto sourcePeriod=rampStarts[sourceCycle+1]-rampStarts[sourceCycle];
     const double sourcePhase=rampTruthPhase(worstPulse.lastPredictionStamp,truthOffset);
-    const auto constantRateClose=worstPulse.lastPredictionStamp+efitick_t(std::llround((worstTarget-sourcePhase)*double(sourcePeriod)/720.0));
+    const double sourceFraction=(sourcePhase+truthOffset)/720.0-double(sourceCycle);
+    const double sourceRpm=double(rampTruthRpmStart[sourceCycle])+double(rampTruthRpmDelta[sourceCycle])*sourceFraction;
+    const auto constantRateClose=worstPulse.lastPredictionStamp+efitick_t(std::llround((worstTarget-sourcePhase)*666666.6666667/sourceRpm));
     const double referenceError=rampTruthPhase(constantRateClose,truthOffset)-worstTarget;
     const double actualOpeningPhase=rampTruthPhase(worstPulse.actualOpen,truthOffset);
     const double actualClosingPhase=rampTruthPhase(worstPulse.actualClose,truthOffset);
-    const double sourceRpm=480000000.0/double(sourcePeriod);
     const double pulseAverageRpm=(actualClosingPhase-actualOpeningPhase)*666666.6666667/double(worstPulse.actualClose-worstPulse.actualOpen);
     ESP_LOGI("rusEFI","RAMP WORST REFERENCE | source RPM=%.2f | pulse average RPM=%.2f | constant-rate reference error=%+.3f deg | scheduled error=%+.3f deg | actual error=%+.3f deg | source cycle=%u",sourceRpm,pulseAverageRpm,referenceError,worstPredicted-worstTarget,worstActual-worstTarget,sourceCycle);
     rampOwner=nullptr;
@@ -866,7 +890,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R42 N16R8 bench (deferred phase scoring and causal baseline, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R43 N16R8 bench (stepped and continuous RPM validation, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
@@ -992,7 +1016,8 @@ void bench(void*) {
     runCalculatedV8Bench();
     runDecodedV8Replay();
     runLiveV8Bench();
-    runContinuousV8Ramp();
+    runContinuousV8Ramp(false);
+    runContinuousV8Ramp(true);
     stage = 8;publish();
     for (;;) {
         refreshHeap();publish();
