@@ -16,6 +16,7 @@ efitick_t getTimeNowNt(){return getTimeNowUs()*US_TO_NT_MULTIPLIER;}
 void efiPrintf(const char* fmt,...){va_list a;va_start(a,fmt);std::vprintf(fmt,a);va_end(a);std::puts("");}
 void firmwareError(ObdCode,const char* fmt,...){va_list a;va_start(a,fmt);std::vfprintf(stderr,fmt,a);va_end(a);std::abort();}
 unsigned runSensorRegistryChecks();
+unsigned runModuleChecks();
 // Validate the original persisted binary layout in memory. No tune is
 // loaded into an engine or written to flash by this foundation test.
 unsigned runTuneAbiChecks(){
@@ -67,5 +68,6 @@ extern "C" void app_main(){
     ESP_LOGI("rusEFI-runtime","TUNE ABI CRC PASS | assertions=%u",runTuneAbiChecks());
     ESP_LOGI("rusEFI-runtime","SENSOR REGISTRY PASS | assertions=%u",runSensorRegistryChecks());
     ESP_LOGI("rusEFI-runtime","PAGE4 ABI CRC PASS | bytes=%u | assertions=%u",unsigned(sizeof(page4_s)),runPage4AbiChecks());
+    ESP_LOGI("rusEFI-runtime","MODULE CHECKS PASS | assertions=%u",runModuleChecks());
     ESP_LOGI("rusEFI-runtime","RUNTIME FOUNDATION PASS | engine controller not yet integrated");
 }

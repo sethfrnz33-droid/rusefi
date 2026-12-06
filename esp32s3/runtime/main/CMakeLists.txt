@@ -12,3 +12,9 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -O2)
 
 # Board-specific page-4 ABI fixture must precede the shared generated directory.
 target_include_directories(${COMPONENT_LIB} BEFORE PRIVATE "${CMAKE_CURRENT_LIST_DIR}/generated_proteus_f7")
+
+# Standalone original module lifecycle smoke test (not full Engine integration).
+target_sources(${COMPONENT_LIB} PRIVATE "module_checks.cpp" "${F}/controllers/modules/example_module/example_module.cpp")
+target_include_directories(${COMPONENT_LIB} PRIVATE "${F}/controllers/modules/example_module" "${F}/live_data_generated")
+
+include("${CMAKE_CURRENT_LIST_DIR}/../all_modules.cmake")

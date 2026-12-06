@@ -1,0 +1,337 @@
+{
+  "scope": "46 registered non-placeholder instances plus configuration wizard; excludes board-specific optional registrations not present in upstream default list",
+  "source_target": "rusefi_all_modules",
+  "controller_source_files": 216,
+  "registered_or_auxiliary_modules": 47,
+  "modules": [
+    {
+      "name": "InjectorModelPrimary",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "InjectorModelSecondary",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "IdleController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "TriggerScheduler",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "HpfpController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "ThrottleModel",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "AlternatorController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "MainRelayController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "IgnitionController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "AcController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "PrimeController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "DfcoController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "HarleyAcr",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "WallFuelController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "KnockController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "SensorChecker",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "LimpManager",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "VvtController1",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "VvtController2",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "VvtController3",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "VvtController4",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "BoostController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "TpsAccelEnrichment",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "NitrousController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "RollingLaunchControl",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "LongTermFuelTrim",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "ShortTermFuelTrim",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "InjectorDeadtimeAutotune",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "MisfireController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "TachometerModule",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "FuelPumpController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "GearDetector",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "TripOdometer",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "FanControl1",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "FanControl2",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "MapAveragingModule",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "ExampleModule",
+      "source_included": true,
+      "standalone_emulator_tested": true,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "SdLogTrigger",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "EthernetConsoleModule",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "VvlController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "CheckEngineLight",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "MILController",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "DtcManagerModule",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "BurstKnock",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "EngineStateMachine",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "WotEnrichment",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    },
+    {
+      "name": "ConfigurationWizard",
+      "source_included": true,
+      "standalone_emulator_tested": false,
+      "all_feature_object_compiled": false,
+      "engine_integrated": false
+    }
+  ]
+}

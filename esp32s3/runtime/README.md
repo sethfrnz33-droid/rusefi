@@ -56,3 +56,24 @@ Remaining compile blockers in this batch:
 - trigger_decoder.cpp: missing EFI_ERROR_CODE declaration.
 
 The current bench scheduler and decoder had previously passed using their separate bench compatibility headers. Do not claim that is proof of compatibility with the actual Engine object. Production engine linkage, real CAN/FreeRTOS compatibility, all remaining modules and full combined emulation remain outstanding. No changes to the original engine source, no physical outputs, no GitHub Actions. Earlier R48 watchdog checks remain enabled.
+
+
+## R50/R51 — register all modules before fixing dependencies
+
+R50: standalone upstream ExampleModule lifecycle test linked and executed in the local native foundation. 514 new assertions passed, bringing the runtime total to 19679. This is not an Engine lifecycle integration test.
+
+R51: the opt-in CMake object library `rusefi_all_modules` includes every .cpp/.cc/.c in firmware/controllers (216 source files), with all optional registered module feature flags enabled together. The existing bootable foundation remains separate; this target cannot produce a flashable full-engine image. The CMake generation succeeded locally using ESP-IDF 5.3.1; compile_commands.json contained exactly 216 entries for the new target. The initial bounded Ninja run attempted at least 60 source files and was interrupted at 15 host seconds, with 60 failed commands reported and no successful target compilation established. Do not confuse target membership with successful compilation.
+
+```sh
+idf.py -B build-runtime -D IDF_TARGET=esp32s3 -D RUSEFI_ALL_MODULES=ON reconfigure
+ninja -C build-runtime -j 8 -k 0 rusefi_all_modules
+```
+
+All 47 tracked module entries are represented in the source target: 100% registered for compilation, 1/47 (2.13%) standalone tested, 0/47 full-engine integrated. See module_inventory.json for individual status. The all-feature compile errors are not exclusions:
+- MODULE_DTC_MANAGER needs a correctly configured static tooth logger buffer.
+- Missing chibios_rt::BaseStaticThread, file logging FIL/FileBufferedWriter declarations, CAN hal.h, ch.h.
+- Missing board configuration headers (e.g. mazda_miata_vvt.h, custom_engine.h and bmw.h).
+- Lua interpreter sources are absent from the uploaded snapshot.
+- Production and TunerStudio features remain disabled by the foundation flags; the controller source list includes their source files but does not demonstrate functionality. Console, init, platform HAL and other non-controller translation units are separately tracked by port_inventory.py and are not part of this object library yet.
+
+No source files were dropped to obtain a pass. No GitHub Actions, physical output enablement or hardware flashing. The current pass is a build registration milestone, not a full port or a successful all-feature compile.
