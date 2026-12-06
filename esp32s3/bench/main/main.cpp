@@ -519,7 +519,7 @@ void runContinuousV8Ramp(){
     uint32_t maxEdgeLate=0,maxWidthError=0,maxTaskDelay=0;
     efitick_t minCommitLead=INT64_MAX;
     float maxCommitHorizonUs=0;
-    unsigned pendingSnapshots=0,staleRetimeSkips=0;
+    unsigned pendingSnapshots=0,staleRetimeSkips=0,fastRateSelections=0;
     RampPulse worstPulse{};
     // R32: elapsed wall-time profiling, including ISR/preemption. No hot-path logging.
     uint32_t peakQueueAge=0,peakDecode=0,peakEstimate=0,peakCollect=0,peakPlan=0,peakWork=0,peakOuterCollect=0,peakNotify=0;
@@ -612,8 +612,31 @@ void runContinuousV8Ramp(){
                         estimatedRpm=candidate;
                 }
             }
+            // Synthetic bench: prefer two consistent recent intervals when
+            // the longer window straddles a speed change. Otherwise retain
+            // the previous three-interval estimate and cycle-profile blend.
+            bool fastRate=false;
+            if(historyCount>=4){
+                const unsigned prev=(historyCount+2)%4,older=(historyCount+1)%4;
+                const float a=float(unwrapped-phaseHistory[prev]);
+                const float b=float(phaseHistory[prev]-phaseHistory[older]);
+                const auto t1=stamp-stampHistory[prev],t2=stampHistory[prev]-stampHistory[older];
+                if(a>0&&b>0&&t1>0&&t2>0){
+                    const float local=float(t1+t2)/(a+b);
+                    const float slow=666666.6666667f/estimatedRpm;
+                    const float disagreement=std::fabs(float(t1)/a-float(t2)/b);
+                    const float candidate=666666.6666667f/local;
+                    if(disagreement<0.02f*local&&std::fabs(local-slow)>0.012f*slow&&
+                       std::isfinite(candidate)&&candidate>=0.85f*sample.rpm&&candidate<=1.15f*sample.rpm){
+                        estimatedRpm=candidate;fastRate=true;++fastRateSelections;
+                    }
+                }
+            }
             maxEstimatorRpmError=std::max(maxEstimatorRpmError,100.0f*std::fabs(estimatedRpm-trueRpm)/trueRpm);
             const float ticksPerDegree=666666.6666667f/estimatedRpm;
+            const auto predictTicks=[&](double remaining){
+                return fastRate?float(remaining)*ticksPerDegree:predictor.predict(float(remaining),ticksPerDegree);
+            };
             // R30 hardware observed 2559 us tooth-to-planner delay. A fixed
             // 180-degree horizon is only 2500 us at 12000 RPM, before tooth
             // spacing is considered. Reserve a 4 ms task budget plus the
@@ -646,7 +669,7 @@ void runContinuousV8Ramp(){
                      snapshot=rampSlots[slot];}
                     if(!snapshot.used||snapshot.started||snapshot.done||snapshot.close!=plan.lastClose)continue;
                     const double remaining=snapshot.targetClosePhase-unwrapped;
-                    const auto newClose=stamp+efitick_t(std::lround(predictor.predict(float(remaining),float(ticksPerDegree))));
+                    const auto newClose=stamp+efitick_t(std::lround(predictTicks(remaining)));
                     const auto newOpen=newClose-(snapshot.close-snapshot.open);
                     const auto shift=newOpen-snapshot.open;
                     if(shift>=-US2NT(8)&&shift<=US2NT(8))continue;
@@ -684,7 +707,7 @@ void runContinuousV8Ramp(){
                 // Recalculate the absolute time from the latest tooth until
                 // the pair is committed. Already queued edges stay paired.
                 const double remaining=plan.endPhase-unwrapped;
-                const auto close=stamp+efitick_t(std::lround(predictor.predict(float(remaining),float(ticksPerDegree))));
+                const auto close=stamp+efitick_t(std::lround(predictTicks(remaining)));
                 const auto open=close-plan.width;
                 // Initial reservation uses the speed-dependent lead budget;
                 // subsequent pending-pair retiming remains unchanged.
@@ -741,7 +764,7 @@ void runContinuousV8Ramp(){
     printRampProfile();
     ESP_LOGI("rusEFI","RAMP minimum committed opening lead=%.2f us",minCommitLead/4.0);
     ESP_LOGI("rusEFI","RAMP LEAD BUDGET | task budget=4000 us | max horizon=%.2f us | min angle=180 deg | gap allowance=60 deg",maxCommitHorizonUs);
-    ESP_LOGI("rusEFI","RAMP CAUSAL ESTIMATOR | max RPM error=%.3f%% | three decoded tooth intervals",double(maxEstimatorRpmError));
+    ESP_LOGI("rusEFI","RAMP CAUSAL ESTIMATOR | max RPM error=%.3f%% | two/three interval selection | fast selections=%u",double(maxEstimatorRpmError),fastRateSelections);
     ESP_LOGI("rusEFI","RAMP PLANNER SCANS | pending snapshots=%u | teeth=%u | stale retime passes skipped=%u",pendingSnapshots,profileCount,staleRetimeSkips);
     ESP_LOGI("rusEFI","RAMP RETIMING | pairs=%u | guard skips=%u | overlap skips=%u | frozen after opening",retimedPairs,retimeGuardSkips,retimeOverlapSkips);
     ESP_LOGI("rusEFI","RAMP PHASE BY OUTPUT | injector mean=%.3f deg max=%.3f deg n=%u | ignition mean=%.3f deg max=%.3f deg n=%u",phaseSum[0]/phaseCount[0],phasePeak[0],phaseCount[0],phaseSum[1]/phaseCount[1],phasePeak[1],phaseCount[1]);
@@ -771,7 +794,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R36 N16R8 bench (optimized original decoder and engine math, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R37 N16R8 bench (consistent recent-rate selection, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
