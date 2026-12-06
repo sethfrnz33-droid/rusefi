@@ -524,7 +524,7 @@ void runContinuousV8Ramp(){
     uint32_t maxEdgeLate=0,maxWidthError=0,maxTaskDelay=0;
     efitick_t minCommitLead=INT64_MAX;
     float maxCommitHorizonUs=0;
-    unsigned pendingSnapshots=0,staleRetimeSkips=0,fastRateSelections=0,strongTrendSelections=0;
+    unsigned pendingSnapshots=0,backlogRetimePasses=0,fastRateSelections=0,strongTrendSelections=0;
     RampPulse worstPulse{};
     struct RetimeStats {unsigned visits=0,small=0,guard=0,overlap=0,changed=0;};
     RetimeStats retimeStats[32]{},worstRetimeStats{};
@@ -660,11 +660,11 @@ void runContinuousV8Ramp(){
             profileMax(peakCollect,planStart-estimateEnd);
             uint32_t pendingAtStart;
             {chibios_rt::CriticalSectionLocker lock;
-             // Every edge still goes through the decoder and initial reservation.
-             // When fresher observations are queued, keep existing paired deadlines
-             // intact until the planner reaches the freshest decoded observation.
-             if(liveRead!=liveWrite){pendingAtStart=0;++staleRetimeSkips;}
-             else pendingAtStart=rampPendingMask;}
+             // A sustained queue backlog must never starve pending corrections.
+             // Decode in order and consider every pending pair on every tooth;
+             // existing real-time guards reject unsafe or expired proposals.
+             pendingAtStart=rampPendingMask;
+             if(liveRead!=liveWrite)++backlogRetimePasses;}
             for(unsigned i=0;i<16;i++){
                 auto& plan=rampPlans[i];
                 // Re-evaluate every pending pair in this channel, not just the
@@ -710,6 +710,11 @@ void runContinuousV8Ramp(){
                     if(newest)plan.lastClose=newClose;
                     ++retimedPairs;++retimeStats[slot].changed;
                 }
+            }
+            // Finish all pending-pair corrections before preparing new pulses.
+            // This avoids making later channels wait behind new fuel/dwell math.
+            for(unsigned i=0;i<16;i++){
+                auto& plan=rampPlans[i];
                 if(plan.queued==rampPulses)continue;
                 const bool ignition=i>=8;
                 const unsigned firing=i%8;
@@ -785,7 +790,7 @@ void runContinuousV8Ramp(){
     ESP_LOGI("rusEFI","RAMP minimum committed opening lead=%.2f us",minCommitLead/4.0);
     ESP_LOGI("rusEFI","RAMP LEAD BUDGET | task budget=4000 us | max horizon=%.2f us | min angle=180 deg | gap allowance=60 deg",maxCommitHorizonUs);
     ESP_LOGI("rusEFI","RAMP CAUSAL ESTIMATOR | max RPM error=%.3f%% | two/three interval selection | fast selections=%u | consistent trend selections=%u",double(maxEstimatorRpmError),fastRateSelections,strongTrendSelections);
-    ESP_LOGI("rusEFI","RAMP PLANNER SCANS | pending snapshots=%u | teeth=%u | stale retime passes skipped=%u",pendingSnapshots,profileCount,staleRetimeSkips);
+    ESP_LOGI("rusEFI","RAMP PLANNER SCANS | pending snapshots=%u | teeth=%u | backlog passes serviced=%u",pendingSnapshots,profileCount,backlogRetimePasses);
     ESP_LOGI("rusEFI","RAMP RETIMING | pairs=%u | guard skips=%u | overlap skips=%u | frozen after opening",retimedPairs,retimeGuardSkips,retimeOverlapSkips);
     ESP_LOGI("rusEFI","RAMP PHASE BY OUTPUT | injector mean=%.3f deg max=%.3f deg n=%u | ignition mean=%.3f deg max=%.3f deg n=%u",phaseSum[0]/phaseCount[0],phasePeak[0],phaseCount[0],phaseSum[1]/phaseCount[1],phasePeak[1],phaseCount[1]);
     ESP_LOGI("rusEFI","RAMP PHASE BREAKDOWN | prediction max=%.3f deg | dispatch max=%.3f deg | worst channel=%u | target=%.3f | scheduled=%.3f | actual=%.3f",maxPredictionPhaseError,maxDispatchPhaseError,worstChannel,worstTarget,worstPredicted,worstActual);
@@ -815,7 +820,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R39 N16R8 bench (all pending synthetic pairs, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R40 N16R8 bench (pending corrections before reservations, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
