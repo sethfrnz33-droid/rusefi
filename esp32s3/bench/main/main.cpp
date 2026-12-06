@@ -433,7 +433,8 @@ void runContinuousV8Ramp(){
     unsigned closed=0,perChannel[16]{},referenceCycle=0;
     bool havePhase=false;
     double previousPhase=0,unwrapped=0,truthOffset=0;
-    double maxPhaseError=0,maxRpmError=0;
+    double maxPhaseError=0,maxRpmError=0,maxPredictionPhaseError=0,maxDispatchPhaseError=0;
+    unsigned worstChannel=0; double worstTarget=0,worstPredicted=0,worstActual=0;
     uint32_t maxEdgeLate=0,maxWidthError=0,maxTaskDelay=0;
     efitick_t minCommitLead=INT64_MAX;
     rampStart=getTimeNowNt()+US2NT(5000);
@@ -452,7 +453,12 @@ void runContinuousV8Ramp(){
             maxEdgeLate=std::max(maxEdgeLate,uint32_t(std::max(a,b)));
             const auto delta=(p.actualClose-p.actualOpen)-(p.close-p.open);
             maxWidthError=std::max(maxWidthError,uint32_t(delta<0?-delta:delta));
-            maxPhaseError=std::max(maxPhaseError,std::fabs(rampTruthPhase(p.actualClose,truthOffset)-p.targetClosePhase));
+            const double predicted=rampTruthPhase(p.close,truthOffset);
+            const double actual=rampTruthPhase(p.actualClose,truthOffset);
+            maxPredictionPhaseError=std::max(maxPredictionPhaseError,std::fabs(predicted-p.targetClosePhase));
+            maxDispatchPhaseError=std::max(maxDispatchPhaseError,std::fabs(actual-predicted));
+            const double error=std::fabs(actual-p.targetClosePhase);
+            if(error>maxPhaseError){maxPhaseError=error;worstChannel=p.channel;worstTarget=p.targetClosePhase;worstPredicted=predicted;worstActual=actual;}
         }
     };
     while(rampConsumed<rampCycles*rampTeethPerCycle||closed<16*rampPulses){
@@ -552,6 +558,7 @@ void runContinuousV8Ramp(){
     ESP_LOGI("rusEFI","RAMP TIMING | tooth late=%.2f us | task delay=%.2f us | edge late=%.2f us | width error=%.2f us | peak pairs=%u | queue peak=%u | Wi-Fi polls=%u",
         rampLate/4.0,maxTaskDelay/4.0,maxEdgeLate/4.0,maxWidthError/4.0,rampPeakPairs,(unsigned)liveQueueHigh,polls);
     ESP_LOGI("rusEFI","RAMP minimum committed opening lead=%.2f us",minCommitLead/4.0);
+    ESP_LOGI("rusEFI","RAMP PHASE BREAKDOWN | prediction max=%.3f deg | dispatch max=%.3f deg | worst channel=%u | target=%.3f | scheduled=%.3f | actual=%.3f",maxPredictionPhaseError,maxDispatchPhaseError,worstChannel,worstTarget,worstPredicted,worstActual);
     rampOwner=nullptr;
 }
 void stressEvent(unsigned index) {
@@ -576,7 +583,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R26 N16R8 bench (primary phase and trigger input transport, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R27 N16R8 bench (phase error decomposition, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
