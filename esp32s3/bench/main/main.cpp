@@ -350,6 +350,10 @@ struct RampPulse {
     unsigned channel=0;
     efitick_t open=0,close=0,actualOpen=0,actualClose=0;
     double targetClosePhase=0;
+    unsigned lastPredictionTooth=0;
+    efitick_t lastPredictionStamp=0;
+    float lastPredictionRpm=0;
+    unsigned predictionRevisions=0;
 };
 RampPulse rampSlots[32]{};
 // Dedicated scheduling records only for the synthetic ramp. They are never
@@ -515,7 +519,8 @@ void runContinuousV8Ramp(){
     uint32_t maxEdgeLate=0,maxWidthError=0,maxTaskDelay=0;
     efitick_t minCommitLead=INT64_MAX;
     float maxCommitHorizonUs=0;
-    unsigned pendingSnapshots=0;
+    unsigned pendingSnapshots=0,staleRetimeSkips=0;
+    RampPulse worstPulse{};
     // R32: elapsed wall-time profiling, including ISR/preemption. No hot-path logging.
     uint32_t peakQueueAge=0,peakDecode=0,peakEstimate=0,peakCollect=0,peakPlan=0,peakWork=0,peakOuterCollect=0,peakNotify=0;
     unsigned profileCount=0,over435=0,peakPopDepth=0;
@@ -554,7 +559,7 @@ void runContinuousV8Ramp(){
             const double error=std::fabs(actual-p.targetClosePhase);
             const unsigned kind=p.channel>=8?1u:0u;
             phaseSum[kind]+=error;phasePeak[kind]=std::max(phasePeak[kind],error);++phaseCount[kind];
-            if(error>maxPhaseError){maxPhaseError=error;worstChannel=p.channel;worstTarget=p.targetClosePhase;worstPredicted=predicted;worstActual=actual;}
+            if(error>maxPhaseError){maxPhaseError=error;worstChannel=p.channel;worstTarget=p.targetClosePhase;worstPredicted=predicted;worstActual=actual;worstPulse=p;}
         }
     };
     while(rampConsumed<rampCycles*rampTeethPerCycle||closed<16*rampPulses){
@@ -622,7 +627,12 @@ void runContinuousV8Ramp(){
             const auto planStart=getTimeNowNt();
             profileMax(peakCollect,planStart-estimateEnd);
             uint32_t pendingAtStart;
-            {chibios_rt::CriticalSectionLocker lock;pendingAtStart=rampPendingMask;}
+            {chibios_rt::CriticalSectionLocker lock;
+             // Every edge still goes through the decoder and initial reservation.
+             // When fresher observations are queued, keep existing paired deadlines
+             // intact until the planner reaches the freshest decoded observation.
+             if(liveRead!=liveWrite){pendingAtStart=0;++staleRetimeSkips;}
+             else pendingAtStart=rampPendingMask;}
             for(unsigned i=0;i<16;i++){
                 auto& plan=rampPlans[i];
                 // Re-evaluate only the newest not-yet-opened synthetic pulse
@@ -651,6 +661,8 @@ void runContinuousV8Ramp(){
                     ___engine.scheduler.cancel(&rampOpenRecords[slot]);
                     ___engine.scheduler.cancel(&rampCloseRecords[slot]);
                     p.open=newOpen;p.close=newClose;
+                    p.lastPredictionTooth=tooth;p.lastPredictionStamp=stamp;
+                    p.lastPredictionRpm=estimatedRpm;++p.predictionRevisions;
                     if(!queueRampPair(slot,newOpen,newClose))std::abort();
                     plan.lastClose=newClose;
                     ++retimedPairs;
@@ -699,6 +711,7 @@ void runContinuousV8Ramp(){
                  if(slot<32){
                     auto& p=rampSlots[slot];p=RampPulse{};
                     p.used=true;p.channel=plan.channel;p.open=open;p.close=close;p.targetClosePhase=plan.endPhase;
+                    p.lastPredictionTooth=tooth;p.lastPredictionStamp=stamp;p.lastPredictionRpm=estimatedRpm;
                     rampUsedMask|=uint32_t(1u)<<slot;
                     rampPendingMask|=uint32_t(1u)<<slot;
                     rampPeakPairs=std::max(rampPeakPairs,unsigned(__builtin_popcount(rampUsedMask)));
@@ -729,10 +742,11 @@ void runContinuousV8Ramp(){
     ESP_LOGI("rusEFI","RAMP minimum committed opening lead=%.2f us",minCommitLead/4.0);
     ESP_LOGI("rusEFI","RAMP LEAD BUDGET | task budget=4000 us | max horizon=%.2f us | min angle=180 deg | gap allowance=60 deg",maxCommitHorizonUs);
     ESP_LOGI("rusEFI","RAMP CAUSAL ESTIMATOR | max RPM error=%.3f%% | three decoded tooth intervals",double(maxEstimatorRpmError));
-    ESP_LOGI("rusEFI","RAMP PLANNER SCANS | pending snapshots=%u | teeth=%u | one bitmap snapshot per tooth",pendingSnapshots,profileCount);
+    ESP_LOGI("rusEFI","RAMP PLANNER SCANS | pending snapshots=%u | teeth=%u | stale retime passes skipped=%u",pendingSnapshots,profileCount,staleRetimeSkips);
     ESP_LOGI("rusEFI","RAMP RETIMING | pairs=%u | guard skips=%u | overlap skips=%u | frozen after opening",retimedPairs,retimeGuardSkips,retimeOverlapSkips);
     ESP_LOGI("rusEFI","RAMP PHASE BY OUTPUT | injector mean=%.3f deg max=%.3f deg n=%u | ignition mean=%.3f deg max=%.3f deg n=%u",phaseSum[0]/phaseCount[0],phasePeak[0],phaseCount[0],phaseSum[1]/phaseCount[1],phasePeak[1],phaseCount[1]);
     ESP_LOGI("rusEFI","RAMP PHASE BREAKDOWN | prediction max=%.3f deg | dispatch max=%.3f deg | worst channel=%u | target=%.3f | scheduled=%.3f | actual=%.3f",maxPredictionPhaseError,maxDispatchPhaseError,worstChannel,worstTarget,worstPredicted,worstActual);
+    ESP_LOGI("rusEFI","RAMP WORST PULSE | channel=%u | last prediction tooth=%u | RPM=%.2f | revisions=%u | prediction-to-open=%.2f us | prediction-to-close=%.2f us | pulse width=%.2f us",worstPulse.channel,worstPulse.lastPredictionTooth,double(worstPulse.lastPredictionRpm),worstPulse.predictionRevisions,(worstPulse.open-worstPulse.lastPredictionStamp)/4.0,(worstPulse.close-worstPulse.lastPredictionStamp)/4.0,(worstPulse.close-worstPulse.open)/4.0);
     rampOwner=nullptr;
 }
 void stressEvent(unsigned index) {
@@ -757,7 +771,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R34 N16R8 bench (pending bitmap and faster causal estimator, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R35 N16R8 bench (fresh-sample pending retiming, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
