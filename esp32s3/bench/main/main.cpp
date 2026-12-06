@@ -433,6 +433,12 @@ void runContinuousV8Ramp(){
     unsigned closed=0,perChannel[16]{},referenceCycle=0;
     bool havePhase=false;
     double previousPhase=0,unwrapped=0,truthOffset=0;
+    // Bench-only causal estimate from decoded tooth angles and timestamps.
+    // Three intervals suppress timestamp jitter without using generator truth.
+    double phaseHistory[4]{};
+    efitick_t stampHistory[4]{};
+    unsigned historyCount=0;
+    double maxEstimatorRpmError=0;
     double maxPhaseError=0,maxRpmError=0,maxPredictionPhaseError=0,maxDispatchPhaseError=0;
     unsigned worstChannel=0; double worstTarget=0,worstPredicted=0,worstActual=0;
     uint32_t maxEdgeLate=0,maxWidthError=0,maxTaskDelay=0;
@@ -488,7 +494,23 @@ void runContinuousV8Ramp(){
             maxRpmError=std::max(maxRpmError,rpmError);
             if(rpmError>12.0)std::abort();
             maxTaskDelay=std::max(maxTaskDelay,uint32_t(getTimeNowNt()-stamp));
-            const double ticksPerDegree=240000000.0/(360.0*sample.rpm);
+            const unsigned historySlot=historyCount%4;
+            phaseHistory[historySlot]=unwrapped;
+            stampHistory[historySlot]=stamp;
+            ++historyCount;
+            double estimatedRpm=sample.rpm;
+            if(historyCount>=4){
+                const unsigned oldest=historyCount%4;
+                const auto elapsed=stamp-stampHistory[oldest];
+                const double angle=unwrapped-phaseHistory[oldest];
+                if(elapsed>0 && angle>0){
+                    const double candidate=240000000.0*angle/(360.0*double(elapsed));
+                    if(std::isfinite(candidate) && candidate>=0.85*sample.rpm && candidate<=1.15*sample.rpm)
+                        estimatedRpm=candidate;
+                }
+            }
+            maxEstimatorRpmError=std::max(maxEstimatorRpmError,100.0*std::fabs(estimatedRpm-trueRpm)/trueRpm);
+            const double ticksPerDegree=240000000.0/(360.0*estimatedRpm);
             const unsigned rpm=std::clamp(static_cast<unsigned>(std::lround(sample.rpm)),1000u,12000u);
             collect();
             for(unsigned i=0;i<16;i++){
@@ -558,6 +580,7 @@ void runContinuousV8Ramp(){
     ESP_LOGI("rusEFI","RAMP TIMING | tooth late=%.2f us | task delay=%.2f us | edge late=%.2f us | width error=%.2f us | peak pairs=%u | queue peak=%u | Wi-Fi polls=%u",
         rampLate/4.0,maxTaskDelay/4.0,maxEdgeLate/4.0,maxWidthError/4.0,rampPeakPairs,(unsigned)liveQueueHigh,polls);
     ESP_LOGI("rusEFI","RAMP minimum committed opening lead=%.2f us",minCommitLead/4.0);
+    ESP_LOGI("rusEFI","RAMP CAUSAL ESTIMATOR | max RPM error=%.3f%% | three decoded tooth intervals",maxEstimatorRpmError);
     ESP_LOGI("rusEFI","RAMP PHASE BREAKDOWN | prediction max=%.3f deg | dispatch max=%.3f deg | worst channel=%u | target=%.3f | scheduled=%.3f | actual=%.3f",maxPredictionPhaseError,maxDispatchPhaseError,worstChannel,worstTarget,worstPredicted,worstActual);
     rampOwner=nullptr;
 }
@@ -583,7 +606,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R27 N16R8 bench (phase error decomposition, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R28 N16R8 bench (causal tooth interval prediction, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
