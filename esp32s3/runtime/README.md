@@ -35,3 +35,24 @@ Local native build and emulator boot:
 - Merged image SHA256 aa0dadf1240b53585d5de422171197b51defe321784a925767fca5fcf1243b9a
 
 The actual original Engine header passed the Xtensa syntax-only probe using declaration-only thread and GPIO types and the corrected secondary-table ABI. Two existing macro redefinition warnings remain (BIT and INTERPOLATION_A). Reproduce with python3 probe_engine.py build-runtime/compile_commands.json. The committed portable script adapts the locally executed probe; it has not been separately run verbatim. The probe does not construct Engine, link its methods, or implement the platform HAL. The next blocker is compiling/linking upstream engine.cpp and its dependencies. No production controller or physical outputs are enabled. No GitHub Actions.
+
+
+## R49 — original engine implementation object compilation
+
+The native foundation now imports upstream rusefi_math.h instead of a local absF implementation. It rebuilt successfully with ESP-IDF 5.3.1 and passed all 19165 existing configuration/sensor assertions in ESP-EMU v1.4.0 (merged image SHA-256 0aa4f8ceac4db3d09ca5a9ab5d3e2adf52a1a2f2446ba1c4d50557127768e49b). No watchdog warning or panic was observed.
+
+The separate, tested compile_engine_objects.py audit compiles original, unmodified engine-related .cpp files using the runtime compile_commands.json and original headers. EFI_ENGINE_CONTROL, EFI_SHAFT_POSITION_INPUT and EFI_SIGNAL_EXECUTOR_ONE_TIMER are explicitly enabled. EFI_PROD_CODE, EFI_TUNER_STUDIO and other unported optional features remain disabled in this compile-only scope. Thread and I/O type declarations in engine_compile_pch.h do not implement the HAL. The audit makes no fake definitions of missing linked functions; existing upstream feature guards still apply.
+
+Run locally from this directory:
+
+    python3 compile_engine_objects.py /path/to/build-runtime/compile_commands.json --output /path/to/engine-audit --jobs 6
+
+Observed final replay: 35 of 43 selected translation units compiled to Xtensa objects (audit exits 1, correctly recording eight failures). Includes original Engine constructor and methods in engine.cpp, fuel_schedule.cpp, spark_logic.cpp, fuel_computer.cpp, injector_model.cpp, engine_math.cpp, speed_density.cpp, throttle_model.cpp, trigger_scheduler.cpp, and 12 feature-module sources. Output logs and report.json record each source, compiler errors, source hash and compiled object hash. These objects are NOT linked into the existing runtime image and have not been executed. This is NOT an overall completion percentage.
+
+Remaining compile blockers in this batch:
+- Missing ChibiOS hal.h through can.h: accel_enrichment.cpp, engine2.cpp, rpm_calculator.cpp, closed_loop_fuel.cpp, trigger_central.cpp.
+- single_timer_executor.cpp: ChibiOS virtual timer, system time and stack-inspection interface.
+- event_queue.cpp: missing upstream UNIT_TEST_BUSY_WAIT_CALLBACK definition.
+- trigger_decoder.cpp: missing EFI_ERROR_CODE declaration.
+
+The current bench scheduler and decoder had previously passed using their separate bench compatibility headers. Do not claim that is proof of compatibility with the actual Engine object. Production engine linkage, real CAN/FreeRTOS compatibility, all remaining modules and full combined emulation remain outstanding. No changes to the original engine source, no physical outputs, no GitHub Actions. Earlier R48 watchdog checks remain enabled.

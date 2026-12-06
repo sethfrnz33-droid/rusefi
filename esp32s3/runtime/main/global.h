@@ -17,7 +17,7 @@
 #define US_TO_NT_MULTIPLIER 4
 #include "efitime.h"
 void efiPrintf(const char*, ...);
-inline float absF(float x){return std::fabs(x);}
+#include <rusefi/rusefi_math.h>
 inline float convertKelvinToCelcius(float x){return x-273.15f;}
 inline float convertCelsiusToKelvin(float x){return x+273.15f;}
 #define INTERPOLATION_A(x1,y1,x2,y2) (((y1)-(y2))/((x1)-(x2)))
