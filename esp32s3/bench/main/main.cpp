@@ -250,10 +250,11 @@ void liveToothEvent(unsigned index){
     const auto next=index+1;
     if(next<liveTotal&&!___engine.scheduler.schedule("live-tooth",nullptr,liveToothDeadline(next),action_s::make<liveToothEvent>(next)))liveFault=true;
 }
-bool popLiveTooth(efitick_t& timestamp){
+bool popLiveTooth(efitick_t& timestamp,unsigned* queued=nullptr){
     chibios_rt::CriticalSectionLocker lock;
     if(liveFault)std::abort();
     if(liveRead==liveWrite)return false;
+    if(queued)*queued=liveWrite-liveRead;
     timestamp=liveRing[liveRead%liveRingSize];++liveRead;
     return true;
 }
@@ -510,6 +511,17 @@ void runContinuousV8Ramp(){
     uint32_t maxEdgeLate=0,maxWidthError=0,maxTaskDelay=0;
     efitick_t minCommitLead=INT64_MAX;
     double maxCommitHorizonUs=0;
+    // R32: elapsed wall-time profiling, including ISR/preemption. No hot-path logging.
+    uint32_t peakQueueAge=0,peakDecode=0,peakEstimate=0,peakCollect=0,peakPlan=0,peakWork=0,peakOuterCollect=0,peakNotify=0;
+    unsigned profileCount=0,over435=0,peakPopDepth=0;
+    uint64_t totalWork=0,totalPlan=0;
+    auto profileMax=[](uint32_t& peak,efitick_t elapsed){if(elapsed>=0)peak=std::max(peak,uint32_t(elapsed));};
+    auto printRampProfile=[&](){
+        ESP_LOGI("rusEFI","RAMP PROFILE | samples=%u | queue age max=%.2f us | decode max=%.2f us | estimator max=%.2f us | collect max=%.2f us | planner max=%.2f us | total tooth max=%.2f us | outer collect max=%.2f us | notify wait max=%.2f us",
+            profileCount,peakQueueAge/4.0,peakDecode/4.0,peakEstimate/4.0,peakCollect/4.0,peakPlan/4.0,peakWork/4.0,peakOuterCollect/4.0,peakNotify/4.0);
+        ESP_LOGI("rusEFI","RAMP PROFILE LOAD | completed teeth=%u | mean work=%.2f us | mean planner=%.2f us | work over 435 us=%u | pop depth peak=%u | ring peak=%u",
+            profileCount,profileCount?double(totalWork)/4.0/profileCount:0.0,profileCount?double(totalPlan)/4.0/profileCount:0.0,over435,peakPopDepth,(unsigned)readLocal(liveQueueHigh));
+    };
     rampStart=getTimeNowNt()+US2NT(5000);
     if(!___engine.scheduler.schedule("ramp-tooth",nullptr,rampToothDue(0),action_s::make<rampToothEvent>(0u)))std::abort();
     const auto wallStart=esp_timer_get_time();
@@ -538,11 +550,17 @@ void runContinuousV8Ramp(){
         }
     };
     while(rampConsumed<rampCycles*rampTeethPerCycle||closed<16*rampPulses){
-        collect();
-        efitick_t stamp=0;
-        while(popLiveTooth(stamp)){
+        const auto outerCollectStart=getTimeNowNt();collect();
+        profileMax(peakOuterCollect,getTimeNowNt()-outerCollectStart);
+        efitick_t stamp=0;unsigned popDepth=0;
+        while(popLiveTooth(stamp,&popDepth)){
+            const auto workStart=getTimeNowNt();
+            const auto queueAge=workStart-stamp;
+            profileMax(peakQueueAge,queueAge);peakPopDepth=std::max(peakPopDepth,popDepth);
             const unsigned tooth=rampConsumed++;
             const auto sample=decodeLiveV8Tooth(stamp);
+            const auto decodeEnd=getTimeNowNt();
+            profileMax(peakDecode,decodeEnd-workStart);
             if(tooth<4*rampTeethPerCycle)continue;
             if(!sample.ready()||!std::isfinite(sample.rpm)||!std::isfinite(sample.phase)||sample.phase<0||sample.phase>=720)std::abort();
             const double rawPhase=720.0*(double(tooth/rampTeethPerCycle)+double(livePattern.fractions[tooth%rampTeethPerCycle]));
@@ -590,7 +608,11 @@ void runContinuousV8Ramp(){
             const double commitHorizon=std::max(180.0*ticksPerDegree,double(US2NT(4000))+60.0*ticksPerDegree);
             maxCommitHorizonUs=std::max(maxCommitHorizonUs,commitHorizon/4.0);
             const unsigned rpm=std::clamp(static_cast<unsigned>(std::lround(sample.rpm)),1000u,12000u);
+            const auto estimateEnd=getTimeNowNt();
+            profileMax(peakEstimate,estimateEnd-decodeEnd);
             collect();
+            const auto planStart=getTimeNowNt();
+            profileMax(peakCollect,planStart-estimateEnd);
             for(unsigned i=0;i<16;i++){
                 auto& plan=rampPlans[i];
                 // Re-evaluate only the newest not-yet-opened synthetic pulse
@@ -647,6 +669,9 @@ void runContinuousV8Ramp(){
                 if(open<now+US2NT(80)){
                     ESP_LOGE("rusEFI","RAMP LEAD FAILURE | channel=%u | cycle=%u | tooth=%u | rpm=%.1f | phase=%.2f | lead=%.2f us | task delay=%.2f us",
                         plan.channel,plan.queued,tooth,double(sample.rpm),unwrapped,(open-now)/4.0,(now-stamp)/4.0);
+                    ESP_LOGE("rusEFI","RAMP FAILURE SPLIT | tooth=%u | channel index=%u | queued on pop=%u | queue wait=%.2f us | decode=%.2f us | estimator=%.2f us | collect=%.2f us | planner so far=%.2f us",
+                        tooth,i,popDepth,queueAge/4.0,(decodeEnd-workStart)/4.0,(estimateEnd-decodeEnd)/4.0,(planStart-estimateEnd)/4.0,(now-planStart)/4.0);
+                    printRampProfile();
                     std::abort();
                 }
                 if(open<=plan.lastClose){
@@ -667,9 +692,15 @@ void runContinuousV8Ramp(){
                  if(slot==32||!queueRampPair(slot,open,close))std::abort();}
                 plan.lastClose=close;++plan.queued;plan.prepared=false;
             }
+            const auto finished=getTimeNowNt();
+            const auto work=finished-workStart,planning=finished-planStart;
+            profileMax(peakPlan,planning);profileMax(peakWork,work);
+            if(work>=0&&planning>=0){totalWork+=uint64_t(work);totalPlan+=uint64_t(planning);++profileCount;if(work>US2NT(435))++over435;}
         }
-        if(readLocal(rampFault)||readLocal(v8Fault)||esp_timer_get_time()-wallStart>15000000)std::abort();
-        if(rampConsumed<rampCycles*rampTeethPerCycle||closed<16*rampPulses)ulTaskNotifyTake(pdTRUE,1);
+        if(readLocal(rampFault)||readLocal(v8Fault)||esp_timer_get_time()-wallStart>15000000){printRampProfile();std::abort();}
+        if(rampConsumed<rampCycles*rampTeethPerCycle||closed<16*rampPulses){
+            const auto waitStart=getTimeNowNt();ulTaskNotifyTake(pdTRUE,1);profileMax(peakNotify,getTimeNowNt()-waitStart);
+        }
     }
     for(unsigned i=0;i<16;i++)if(perChannel[i]!=rampPulses||rampPlans[i].queued!=rampPulses)std::abort();
     {chibios_rt::CriticalSectionLocker lock;
@@ -680,6 +711,7 @@ void runContinuousV8Ramp(){
         rampConsumed,rampPulses,rampEdges,maxRpmError,maxPhaseError);
     ESP_LOGI("rusEFI","RAMP TIMING | tooth late=%.2f us | task delay=%.2f us | edge late=%.2f us | width error=%.2f us | peak pairs=%u | queue peak=%u | Wi-Fi polls=%u",
         rampLate/4.0,maxTaskDelay/4.0,maxEdgeLate/4.0,maxWidthError/4.0,rampPeakPairs,(unsigned)liveQueueHigh,polls);
+    printRampProfile();
     ESP_LOGI("rusEFI","RAMP minimum committed opening lead=%.2f us",minCommitLead/4.0);
     ESP_LOGI("rusEFI","RAMP LEAD BUDGET | task budget=4000 us | max horizon=%.2f us | min angle=180 deg | gap allowance=60 deg",maxCommitHorizonUs);
     ESP_LOGI("rusEFI","RAMP CAUSAL ESTIMATOR | max RPM error=%.3f%% | three decoded tooth intervals",maxEstimatorRpmError);
@@ -710,7 +742,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R31 N16R8 bench (speed-dependent synthetic scheduling lead, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R32 N16R8 bench (ramp stage timing diagnostics, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
