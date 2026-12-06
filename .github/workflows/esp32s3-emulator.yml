@@ -1,0 +1,45 @@
+name: ESP32-S3 emulated firmware bench
+on:
+  push:
+    branches: [esp32s3-port]
+    paths:
+      - 'esp32s3/**'
+      - 'firmware/**'
+      - '.github/workflows/esp32s3-emulator.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Build actual ESP32-S3 firmware using ESP-IDF 5.3.1
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/work" -w /work/esp32s3/bench espressif/idf:v5.3.1 bash -c 'idf.py -B build-emulator -D IDF_TARGET=esp32s3 -D SDKCONFIG=build-emulator/sdkconfig build && idf.py -B build-emulator -D SDKCONFIG=build-emulator/sdkconfig merge-bin' 2>&1 | tee esp32s3-emulator-build.log
+      - name: Install Espressif emulator
+        run: |
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/espressif/esp-emulator/main/install.sh -o /tmp/esp-emu-install.sh
+          sh /tmp/esp-emu-install.sh --version 1.4.0 --bin-dir "$RUNNER_TEMP/esp-emu"
+          "$RUNNER_TEMP/esp-emu/esp-emu" --version
+      - name: Boot firmware and drive its real read-only TCP protocol
+        env:
+          ESP_EMU_DISABLE_AUTOUPDATES: '1'
+        run: |
+          python3 esp32s3/bench/emulator_test.py "$RUNNER_TEMP/esp-emu/esp-emu" esp32s3/bench/build-emulator/merged-binary.bin
+      - name: Retain logs and firmware
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32s3-emulation
+          path: |
+            esp32s3-emulator-build.log
+            esp32s3-emulator.log
+            esp32s3/bench/build-emulator/merged-binary.bin
+            esp32s3/bench/build-emulator/sdkconfig
+          if-no-files-found: warn
