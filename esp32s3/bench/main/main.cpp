@@ -426,6 +426,52 @@ double rampTruthPhase(efitick_t stamp,double offset){
     while(lo+1<hi){const unsigned mid=(lo+hi)/2;if(rampStarts[mid]<=t)lo=mid;else hi=mid;}
     return 720.0*(double(lo)+double(t-rampStarts[lo])/double(rampStarts[lo+1]-rampStarts[lo]))-offset;
 }
+// Causal cycle-profile predictor for the memory-only ramp fixture. The
+// interval ring uses decoded angle increments and observed timestamps only.
+// A median of five same-phase interval ratios estimates speed trend while
+// limiting the influence of individual late tooth callbacks.
+struct RampPhasePredictor {
+    static constexpr unsigned N=23;
+    double angles[N]{},ticks[N]{},ratios[5]{};
+    double cumulativeAngle[N+1]{},cumulativeTicks[N+1]{};
+    unsigned head=0,count=0,ratioHead=0,ratioCount=0;
+    bool ready=false;
+    double scale=1.0;
+    void observe(double angle,efitick_t elapsed){
+        if(!std::isfinite(angle)||angle<=0||elapsed<=0){ready=false;return;}
+        if(count==N&&std::fabs(angles[head]-angle)<0.1&&ticks[head]>0){
+            ratios[ratioHead]=double(elapsed)/ticks[head];
+            ratioHead=(ratioHead+1)%5;
+            if(ratioCount<5)++ratioCount;
+        }else if(count==N){ratioCount=0;ratioHead=0;}
+        angles[head]=angle;ticks[head]=double(elapsed);
+        head=(head+1)%N;if(count<N)++count;
+        ready=count==N&&ratioCount==5;
+        if(!ready)return;
+        double sorted[5];
+        for(unsigned i=0;i<5;i++)sorted[i]=ratios[i];
+        for(unsigned i=1;i<5;i++){double x=sorted[i];unsigned j=i;while(j&&sorted[j-1]>x){sorted[j]=sorted[j-1];--j;}sorted[j]=x;}
+        scale=std::clamp(sorted[2],0.90,1.10);
+        cumulativeAngle[0]=cumulativeTicks[0]=0;
+        for(unsigned i=0;i<N;i++){
+            unsigned idx=(head+i)%N;
+            cumulativeAngle[i+1]=cumulativeAngle[i]+angles[idx];
+            cumulativeTicks[i+1]=cumulativeTicks[i]+ticks[idx]*scale;
+        }
+        if(std::fabs(cumulativeAngle[N]-720.0)>0.2)ready=false;
+    }
+    double predict(double remaining,double ticksPerDegree)const{
+        const double baseline=remaining*ticksPerDegree;
+        if(!ready||remaining<=0||remaining>cumulativeAngle[N])return baseline;
+        unsigned lo=0,hi=N;
+        while(lo+1<hi){unsigned mid=(lo+hi)/2;if(cumulativeAngle[mid]<=remaining)lo=mid;else hi=mid;}
+        const double fraction=(remaining-cumulativeAngle[lo])/(cumulativeAngle[hi]-cumulativeAngle[lo]);
+        const double profile=cumulativeTicks[lo]+fraction*(cumulativeTicks[hi]-cumulativeTicks[lo]);
+        // Blend with local speed so abrupt, non-repeating transients do not
+        // rely entirely on the previous cycle. No future generator data.
+        return 0.5*baseline+0.5*std::clamp(profile,0.90*baseline,1.10*baseline);
+    }
+};
 void runContinuousV8Ramp(){
     if(livePattern.count!=rampTeethPerCycle)std::abort();
     resetLiveV8Decoder();
@@ -454,6 +500,10 @@ void runContinuousV8Ramp(){
     efitick_t stampHistory[4]{};
     unsigned historyCount=0;
     double maxEstimatorRpmError=0;
+    RampPhasePredictor predictor;
+    efitick_t previousStamp=0;
+    double phaseSum[2]{},phasePeak[2]{};
+    unsigned phaseCount[2]{};
     double maxPhaseError=0,maxRpmError=0,maxPredictionPhaseError=0,maxDispatchPhaseError=0;
     unsigned worstChannel=0; double worstTarget=0,worstPredicted=0,worstActual=0;
     unsigned retimedPairs=0,retimeGuardSkips=0,retimeOverlapSkips=0;
@@ -481,6 +531,8 @@ void runContinuousV8Ramp(){
             maxPredictionPhaseError=std::max(maxPredictionPhaseError,std::fabs(predicted-p.targetClosePhase));
             maxDispatchPhaseError=std::max(maxDispatchPhaseError,std::fabs(actual-predicted));
             const double error=std::fabs(actual-p.targetClosePhase);
+            const unsigned kind=p.channel>=8?1u:0u;
+            phaseSum[kind]+=error;phasePeak[kind]=std::max(phasePeak[kind],error);++phaseCount[kind];
             if(error>maxPhaseError){maxPhaseError=error;worstChannel=p.channel;worstTarget=p.targetClosePhase;worstPredicted=predicted;worstActual=actual;}
         }
     };
@@ -502,9 +554,11 @@ void runContinuousV8Ramp(){
                 double delta=sample.phase-previousPhase;
                 if(delta<0)delta+=720.0;
                 if(delta<=0||delta>91)std::abort();
+                predictor.observe(delta,stamp-previousStamp);
                 unwrapped+=delta;previousPhase=sample.phase;
                 if(std::fabs(rawPhase-truthOffset-unwrapped)>0.1)std::abort();
             }
+            previousStamp=stamp;
             const auto period=rampStarts[tooth/rampTeethPerCycle+1]-rampStarts[tooth/rampTeethPerCycle];
             const double trueRpm=480000000.0/double(period);
             const double rpmError=100.0*std::fabs(sample.rpm-trueRpm)/trueRpm;
@@ -540,7 +594,7 @@ void runContinuousV8Ramp(){
                      snapshot=rampSlots[slot];}
                     if(!snapshot.used||snapshot.started||snapshot.done||snapshot.close!=plan.lastClose)continue;
                     const double remaining=snapshot.targetClosePhase-unwrapped;
-                    const auto newClose=stamp+efitick_t(std::llround(remaining*ticksPerDegree));
+                    const auto newClose=stamp+efitick_t(std::llround(predictor.predict(remaining,ticksPerDegree)));
                     const auto newOpen=newClose-(snapshot.close-snapshot.open);
                     const auto shift=newOpen-snapshot.open;
                     if(shift>=-US2NT(8)&&shift<=US2NT(8))continue;
@@ -576,7 +630,7 @@ void runContinuousV8Ramp(){
                 // Recalculate the absolute time from the latest tooth until
                 // the pair is committed. Already queued edges stay paired.
                 const double remaining=plan.endPhase-unwrapped;
-                const auto close=stamp+efitick_t(std::llround(remaining*ticksPerDegree));
+                const auto close=stamp+efitick_t(std::llround(predictor.predict(remaining,ticksPerDegree)));
                 const auto open=close-plan.width;
                 // Commit earlier than R25's original 90 degree horizon:
                 // the missing-tooth gap can consume 60 degrees of that lead.
@@ -623,6 +677,7 @@ void runContinuousV8Ramp(){
     ESP_LOGI("rusEFI","RAMP minimum committed opening lead=%.2f us",minCommitLead/4.0);
     ESP_LOGI("rusEFI","RAMP CAUSAL ESTIMATOR | max RPM error=%.3f%% | three decoded tooth intervals",maxEstimatorRpmError);
     ESP_LOGI("rusEFI","RAMP RETIMING | pairs=%u | guard skips=%u | overlap skips=%u | frozen after opening",retimedPairs,retimeGuardSkips,retimeOverlapSkips);
+    ESP_LOGI("rusEFI","RAMP PHASE BY OUTPUT | injector mean=%.3f deg max=%.3f deg n=%u | ignition mean=%.3f deg max=%.3f deg n=%u",phaseSum[0]/phaseCount[0],phasePeak[0],phaseCount[0],phaseSum[1]/phaseCount[1],phasePeak[1],phaseCount[1]);
     ESP_LOGI("rusEFI","RAMP PHASE BREAKDOWN | prediction max=%.3f deg | dispatch max=%.3f deg | worst channel=%u | target=%.3f | scheduled=%.3f | actual=%.3f",maxPredictionPhaseError,maxDispatchPhaseError,worstChannel,worstTarget,worstPredicted,worstActual);
     rampOwner=nullptr;
 }
@@ -648,7 +703,7 @@ void event(unsigned index) {
     callbacks = callbacks+1;
 }
 void bench(void*) {
-    ESP_LOGI("rusEFI", "R29 N16R8 bench (pending synthetic pulse retiming, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
+    ESP_LOGI("rusEFI", "R30 N16R8 bench (causal cycle profile prediction, R12-compatible INI): synthetic inputs, memory-only output callbacks, no external peripheral drivers");
     ESP_LOGI("rusEFI", "Starting engine math checks");
     refreshHeap();
     stage = 1;publish();
