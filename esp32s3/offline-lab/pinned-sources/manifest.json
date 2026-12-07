@@ -1,0 +1,386 @@
+{
+  "scope": "Pinned application files only; not complete submodule checkouts. Every stored blob matches upstream. Licenses retained.",
+  "dependencies": [
+    {
+      "repository": "rusefi/lua",
+      "commit": "037aa8bd0741c66ef886f12170987a94aaeaa602",
+      "folder": "lua",
+      "files": [
+        {
+          "path": "README.md",
+          "git_blob": "5bc0ee77c4bf9c1e41544a445bf34ab523cf3797",
+          "bytes": 442
+        },
+        {
+          "path": "lapi.c",
+          "git_blob": "04e09cff7e0d7dae96eaf62a043344e52d8a9c74",
+          "bytes": 36182
+        },
+        {
+          "path": "lapi.h",
+          "git_blob": "a742427cdc7960c54f58afe3ff97f6a3ff230e7f",
+          "bytes": 1427
+        },
+        {
+          "path": "lauxlib.c",
+          "git_blob": "923105ed31769e1a59017b7cf7c42b3246fc5d42",
+          "bytes": 33543
+        },
+        {
+          "path": "lauxlib.h",
+          "git_blob": "5b977e2a39f13192dab2060cb4f4c1ce01bc1b5b",
+          "bytes": 9314
+        },
+        {
+          "path": "lbaselib.c",
+          "git_blob": "1d60c9dede596e9050b4b35ff13a4be5fe9e3960",
+          "bytes": 15478
+        },
+        {
+          "path": "lcode.c",
+          "git_blob": "3f78370c6eedc9a2ba45cab90d6a2182b757f8d9",
+          "bytes": 53215
+        },
+        {
+          "path": "lcode.h",
+          "git_blob": "0b971fc4359b98c29bb9d6a8b25a69637bccc079",
+          "bytes": 3636
+        },
+        {
+          "path": "lcorolib.c",
+          "git_blob": "c64adf08a8e1a79374bf13a84eb90f88a0bcb455",
+          "bytes": 4856
+        },
+        {
+          "path": "lctype.c",
+          "git_blob": "95422809423a5a4bd15ee3e93940f7ebc5112ae7",
+          "bytes": 2461
+        },
+        {
+          "path": "lctype.h",
+          "git_blob": "864e1901885dfab66cd93461e4e9e6a8db52c518",
+          "bytes": 2115
+        },
+        {
+          "path": "ldblib.c",
+          "git_blob": "6dcbaa9824ba533dcf8e5c6a8398e2424fde3f01",
+          "bytes": 13356
+        },
+        {
+          "path": "ldebug.c",
+          "git_blob": "7264fce8a55cb35a862844485e8677cb9a53bc11",
+          "bytes": 29785
+        },
+        {
+          "path": "ldebug.h",
+          "git_blob": "2bfce3cb5e77ba1a7b2306ef3889af85a6ffc001",
+          "bytes": 2215
+        },
+        {
+          "path": "ldo.c",
+          "git_blob": "c92573d6e6994a472d570e507c82eb95d70cdfd0",
+          "bytes": 35053
+        },
+        {
+          "path": "ldo.h",
+          "git_blob": "4de9540ec80786db2bc70393b2558063c9cb349a",
+          "bytes": 3249
+        },
+        {
+          "path": "ldump.c",
+          "git_blob": "f231691b779554b2fc4a66047841c6e3f9187cd1",
+          "bytes": 4879
+        },
+        {
+          "path": "lfunc.c",
+          "git_blob": "0945f241de2d5de993b3b86015e07e20f6f76d75",
+          "bytes": 8423
+        },
+        {
+          "path": "lfunc.h",
+          "git_blob": "3be265efb58484eaaa1b533bcc7f99c64b62f82d",
+          "bytes": 1708
+        },
+        {
+          "path": "lgc.c",
+          "git_blob": "5817f9eec35a4c0a96f80176bc685d75d0d9bbaf",
+          "bytes": 56792
+        },
+        {
+          "path": "lgc.h",
+          "git_blob": "538f6edcccf2a534692d6c48f62e0dae26fb555a",
+          "bytes": 6431
+        },
+        {
+          "path": "linit.c",
+          "git_blob": "7a4558858606f4c7765e2d1d3d1a64581e7af12e",
+          "bytes": 1657
+        },
+        {
+          "path": "liolib.c",
+          "git_blob": "c5075f3e78a98057dd326b3f0444c1f68d61665e",
+          "bytes": 22211
+        },
+        {
+          "path": "ljumptab.h",
+          "git_blob": "8306f250ccb65871f4c247782666511c9136480d",
+          "bytes": 1663
+        },
+        {
+          "path": "llex.c",
+          "git_blob": "5fc39a5cdec17ba648cf289adbb024713d515709",
+          "bytes": 17100
+        },
+        {
+          "path": "llex.h",
+          "git_blob": "389d2f863592a82546e52381ba48b3f0fa84221b",
+          "bytes": 2402
+        },
+        {
+          "path": "llimits.h",
+          "git_blob": "1c826f7be205be1867c728d00c3d6faa21db3906",
+          "bytes": 9294
+        },
+        {
+          "path": "lmathlib.c",
+          "git_blob": "43810634808400d12cef83373155634226e1d585",
+          "bytes": 19616
+        },
+        {
+          "path": "lmem.c",
+          "git_blob": "9800a86fc024fb33d0d6ed60f369fba2506680d3",
+          "bytes": 6174
+        },
+        {
+          "path": "lmem.h",
+          "git_blob": "8c75a44beb4755177690bc5cf50a93a3b2be8815",
+          "bytes": 3368
+        },
+        {
+          "path": "loadlib.c",
+          "git_blob": "6d289fcebb8ce556df3e48c65af7520ea8643b0a",
+          "bytes": 22892
+        },
+        {
+          "path": "lobject.c",
+          "git_blob": "9cfa5227eb4675e9bfd3918207acad138406952d",
+          "bytes": 19504
+        },
+        {
+          "path": "lobject.h",
+          "git_blob": "980e42f8c27ac68c9bac83c3fe56f89c911da5d9",
+          "bytes": 22773
+        },
+        {
+          "path": "lopcodes.c",
+          "git_blob": "c67aa227c5879d94e0782211c908d54614c5c0f6",
+          "bytes": 4126
+        },
+        {
+          "path": "lopcodes.h",
+          "git_blob": "46911cac14e0925f27ad5ac911491613a1ebf58e",
+          "bytes": 13367
+        },
+        {
+          "path": "lopnames.h",
+          "git_blob": "965cec9bf2face68db77e6f8131ac1990da6c63b",
+          "bytes": 1143
+        },
+        {
+          "path": "loslib.c",
+          "git_blob": "ba80d72c4575e67e88baa67e39b1623f0f9f5130",
+          "bytes": 11825
+        },
+        {
+          "path": "lparser.c",
+          "git_blob": "1ac82990e0c366b62ad7a963ff06fcd12dbc4d61",
+          "bytes": 56339
+        },
+        {
+          "path": "lparser.h",
+          "git_blob": "5e4500f181a809a7255aeb3c01b2142fe53cbc74",
+          "bytes": 5927
+        },
+        {
+          "path": "lprefix.h",
+          "git_blob": "484f2ad6fbfc557c6c5e86daeefddcb0e6c45edd",
+          "bytes": 828
+        },
+        {
+          "path": "lstate.c",
+          "git_blob": "f3f2ccfdd5fb4f0cf3bab5b6260116791eebe59e",
+          "bytes": 11600
+        },
+        {
+          "path": "lstate.h",
+          "git_blob": "007704c826be207c559d8b22efa041633fd3f4aa",
+          "bytes": 15302
+        },
+        {
+          "path": "lstring.c",
+          "git_blob": "97757355c0b6510edcce38cba5720bd9dad1fc92",
+          "bytes": 7580
+        },
+        {
+          "path": "lstring.h",
+          "git_blob": "450c2390d1bb295926800d239ee1a60bf93a2936",
+          "bytes": 1603
+        },
+        {
+          "path": "lstrlib.c",
+          "git_blob": "03167161df1881e5ff815015f4eb398b2bd6d94e",
+          "bytes": 56541
+        },
+        {
+          "path": "ltable.c",
+          "git_blob": "3353c047939a8046793e2a02539b0759e7455e92",
+          "bytes": 32757
+        },
+        {
+          "path": "ltable.h",
+          "git_blob": "8e689034234836aea0327ebb9b462dd403ec92f2",
+          "bytes": 2052
+        },
+        {
+          "path": "ltablib.c",
+          "git_blob": "e6bc4d04af47e26d258f8f73133c0a8724e14c64",
+          "bytes": 13227
+        },
+        {
+          "path": "ltm.c",
+          "git_blob": "07a060811d5c3af70e32b8e973fd7e9f30f7a060",
+          "bytes": 8268
+        },
+        {
+          "path": "ltm.h",
+          "git_blob": "73b833c605da4b23b9ab92d2c694ef2b2340d459",
+          "bytes": 2907
+        },
+        {
+          "path": "lua.h",
+          "git_blob": "f3ea590d9cd6e2a73523571ffb070b6461eac82a",
+          "bytes": 15949
+        },
+        {
+          "path": "lualib.h",
+          "git_blob": "2625529076a8f47cd733a778665c6963908fed44",
+          "bytes": 1116
+        },
+        {
+          "path": "lundump.c",
+          "git_blob": "e8d92a8534ff624a107a5e4e1f3638343ac13eee",
+          "bytes": 7976
+        },
+        {
+          "path": "lundump.h",
+          "git_blob": "a97676ca185276de2d740404161012111a19969e",
+          "bytes": 805
+        },
+        {
+          "path": "lutf8lib.c",
+          "git_blob": "3a5b9bc38a5bbe2267d9aa4e2771816e7e55bbd0",
+          "bytes": 8148
+        },
+        {
+          "path": "lvm.c",
+          "git_blob": "7023a04da8dcd0df891fcd929c9aca7278079773",
+          "bytes": 59115
+        },
+        {
+          "path": "lvm.h",
+          "git_blob": "dba1ad277025e665d0feefae4b3baf9e14e617c8",
+          "bytes": 4552
+        },
+        {
+          "path": "lzio.c",
+          "git_blob": "cd0a02d5f9b91205e579412dcd655ae6dc98e875",
+          "bytes": 1322
+        },
+        {
+          "path": "lzio.h",
+          "git_blob": "38f397fd284e8a1bf620b9731dd6357067aa7687",
+          "bytes": 1438
+        }
+      ]
+    },
+    {
+      "repository": "rusefi/luaaa",
+      "commit": "29def3243f6a6c13bdfaf248a9ee52f2e4b72364",
+      "folder": "luaaa",
+      "files": [
+        {
+          "path": "LICENSE",
+          "git_blob": "d0a9f55d4f940ee13b878966643db7df0dc004cb",
+          "bytes": 1065
+        },
+        {
+          "path": "README.md",
+          "git_blob": "7538b2c76740507264a2a97db83108d6891cae05",
+          "bytes": 6989
+        },
+        {
+          "path": "luaaa.hpp",
+          "git_blob": "9d9d727ad6aad6cad46eb68783996affc4c49155",
+          "bytes": 59861
+        }
+      ]
+    },
+    {
+      "repository": "Neargye/magic_enum",
+      "commit": "7d87efb4a3dddbbe8caa9ca14eff05ede1102ab8",
+      "folder": "magic_enum",
+      "files": [
+        {
+          "path": "LICENSE",
+          "git_blob": "20acf2f13e1b5ba9fea266750865864f7ddb679c",
+          "bytes": 1080
+        },
+        {
+          "path": "include/magic_enum/magic_enum.hpp",
+          "git_blob": "4c228f549a8b7616c34e6d81a8d6a66d05c2becb",
+          "bytes": 64198
+        },
+        {
+          "path": "include/magic_enum/magic_enum_all.hpp",
+          "git_blob": "636f0286124266072526afee71e5ebf7b95dce82",
+          "bytes": 2221
+        },
+        {
+          "path": "include/magic_enum/magic_enum_containers.hpp",
+          "git_blob": "9a0208a0db0bba3462cf61a5a8d6653e9475c7fe",
+          "bytes": 42394
+        },
+        {
+          "path": "include/magic_enum/magic_enum_flags.hpp",
+          "git_blob": "c79bc28112f9ae64bf060d959068a73de1dfaf50",
+          "bytes": 8648
+        },
+        {
+          "path": "include/magic_enum/magic_enum_format.hpp",
+          "git_blob": "603c1114e506059ba72d5be813562d019d824be1",
+          "bytes": 3687
+        },
+        {
+          "path": "include/magic_enum/magic_enum_fuse.hpp",
+          "git_blob": "6b2a3efc0faae390d9d726f19e6955cd30ad944b",
+          "bytes": 3761
+        },
+        {
+          "path": "include/magic_enum/magic_enum_iostream.hpp",
+          "git_blob": "6130dcb3b0d30a679dd51cbbec442e1408122784",
+          "bytes": 4227
+        },
+        {
+          "path": "include/magic_enum/magic_enum_switch.hpp",
+          "git_blob": "63fc19ace399168093817fa561496db96840b860",
+          "bytes": 8039
+        },
+        {
+          "path": "include/magic_enum/magic_enum_utility.hpp",
+          "git_blob": "5368b021be7ed52db853cdfebbb33bca027315df",
+          "bytes": 6082
+        }
+      ]
+    }
+  ]
+}
