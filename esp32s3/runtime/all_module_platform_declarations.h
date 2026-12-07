@@ -15,6 +15,9 @@ using msg_t = int32_t;
 #define CH_CFG_ST_FREQUENCY configTICK_RATE_HZ
 #define NORMALPRIO 16
 #define LOWPRIO 1
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+#include "native_thread_runtime.h"
+#else
 namespace chibios_rt {
 class ThreadReference {
 public:
@@ -29,6 +32,7 @@ protected:
     void setName(const char*);
 };
 }
+#endif
 bool chThdShouldTerminateX();
 systime_t chVTGetSystemTime();
 systime_t chTimeAddX(systime_t, sysinterval_t);
@@ -80,6 +84,7 @@ msg_t osalThreadEnqueueTimeoutS(threads_queue_t*, sysinterval_t);
 void chSysLock();
 void chSysUnlock();
 #define MSG_RESET ((msg_t)-2)
+#if !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
 namespace chibios_rt {
 class CounterSemaphore {
 public:
@@ -89,6 +94,7 @@ public:
 };
 }
 
+#endif
 // Object audit: actual implementations must be provided at linkage.
 extern const iomode_t PAL_MODE_OUTPUT_PUSHPULL;
 void onApplyPreset();

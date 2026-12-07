@@ -54,6 +54,9 @@ public:
 		if (!m_started)
 		{
 			m_started = true;
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+			this->setName(m_name);
+#endif
 			ref = chibios_rt::BaseStaticThread<TStackSize>::start(m_prio);
 		}
 	}

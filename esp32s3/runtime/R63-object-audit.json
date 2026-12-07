@@ -1,0 +1,205 @@
+{
+  "revision": "R63",
+  "scope": "Fresh full-source independent offline replay with the new native thread ABI and all previous selected features. Original application manifest remains 421 sources. New platform implementation objects are additional. EFI_PROD_CODE=0 and EFI_TUNER_STUDIO=0; 31 interpreter files still missing in local snapshot. Exact amended CMake target not run. No production engine execution.",
+  "application_sources": 421,
+  "attempted": 390,
+  "compiled": 354,
+  "previous_compiled": 352,
+  "compile_failed": 36,
+  "local_missing_inputs": 31,
+  "repository_missing_lua_inputs": 0,
+  "regressions": 0,
+  "recovered": [
+    "development/test/test.c",
+    "development/test/testbmk.c"
+  ],
+  "failures": [
+    {
+      "source": "console/binary/signature.cpp",
+      "first_blocker": "#include expects FILENAME"
+    },
+    {
+      "source": "console/binary_mlg_log/binary_mlg_logging.cpp",
+      "first_blocker": "updateTunerStudioState"
+    },
+    {
+      "source": "console/eficonsole.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "console/status_loop.cpp",
+      "first_blocker": "efiPrintfProto"
+    },
+    {
+      "source": "controllers/algo/engine_type_impl.cpp",
+      "first_blocker": "magic_enum.hpp"
+    },
+    {
+      "source": "controllers/can/can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller_misc.cpp",
+      "first_blocker": "incomplete tskTaskControlBlock"
+    },
+    {
+      "source": "controllers/lua/lua.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_class_adapters.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_heap.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_ext.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_registry.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_util.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/modules/ethernet_console/ethernet_console.cpp",
+      "first_blocker": "lwipthread.h"
+    },
+    {
+      "source": "development/hw_layer/poten.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "hw_layer/drivers/adc/ads7128.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/can/can_hw.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "hw_layer/drivers/can/can_msg_tx.cpp",
+      "first_blocker": "MSG_TIMEOUT"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/drv8860.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/l9779.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/mc33810.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/mc33972.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle6240.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle8888.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle9104.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle9201.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/mmc_card.cpp",
+      "first_blocker": "NO_CACHE"
+    },
+    {
+      "source": "hw_layer/smart_gpio.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "main.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "rusefi.cpp",
+      "first_blocker": "memstreams.h"
+    },
+    {
+      "source": "util/datalogging.cpp",
+      "first_blocker": "chmtx.h"
+    },
+    {
+      "source": "util/loggingcentral.cpp",
+      "first_blocker": "loggingPostBuffer declaration"
+    },
+    {
+      "source": "util/os_util.cpp",
+      "first_blocker": "chVTSetI"
+    }
+  ],
+  "registered_modules": 47,
+  "standalone_validated": 1,
+  "full_engine_integrated": 0,
+  "audit_report_sha256": "bebbc56165367f7d49b4755abae96e44a44de463f0ece415ea5110f41a62fecc",
+  "executable_link": {
+    "application_objects": 354,
+    "native_support_objects": 3,
+    "engine_owner_objects": 1,
+    "previous_unresolved_symbols": 16,
+    "final_unresolved_symbols": 1,
+    "returncode": 1,
+    "elf_exists": false,
+    "combined_sha256": "e603de9d87b16f3f7d83878ac26fc856c1f74dbdb21aa7fb96951e93a62158eb",
+    "local_report_sha256": "a5bb7eb73694cd14433d7175cbdd981daae5d520fff9e6d9f116acff9f351f58",
+    "unresolved": [
+      "vtable for EthernetConsoleModule"
+    ],
+    "scope": "Actual SDK executable link using temporary no-I/O Engine owner and available objects. Original engine_controller.cpp/main.cpp/rusefi.cpp still not compiled. The one live symbol is not the total remaining full-engine dependency count."
+  },
+  "native_thread_probe": {
+    "assertions": 1673,
+    "restart_rounds": 32,
+    "deadlines": 512,
+    "skipped_periods": 27,
+    "max_virtual_lateness_us": 39,
+    "emulator_exit": 0,
+    "watchdog_warning_observed": false,
+    "image_sha256": "aef280b6c71d238b98f8734db8c48e364f27ffe89bb3aae160c2d435b922df4c",
+    "scope": "Original ThreadController lifecycle on native backend, counting semaphores, task stack headroom, wrap-safe tick arithmetic and native deadline helper. No original Engine, full PeriodicController task, ISR stack validation, actuator, network or physical hardware execution. Deliberate overrun tested. Per-wait esp_timer allocation and lowest-priority aliasing require full-load validation."
+  },
+  "missing_dependencies": "Pinned Lua, LuaAA and magic_enum recovered on GitHub R61; ZIP absent in local lab. Ethernet console requires genuine native network/TunerStudio services.",
+  "exact_tested_blobs": {
+    "firmware/hw_layer/ports/esp32s3/native_thread_runtime.h": "137e2e6768924b7d51650b9f5950d51941534a57",
+    "firmware/hw_layer/ports/esp32s3/native_thread_runtime.cpp": "6f1285fef1ce5f50778d483be472b0da071a64bf",
+    "firmware/hw_layer/ports/esp32s3/native_scheduler_bridge.cpp": "1cab189c047a833047662a30a9eba7d193e5e5b1",
+    "firmware/controllers/system/thread_controller.h": "31bed4af99336e6074537a6b2aa5dd311fe40609",
+    "firmware/controllers/system/periodic_thread_controller.h": "3014a0ed518aa40ec6acc984d083e47ef48588ea",
+    "esp32s3/runtime/all_module_platform_declarations.h": "297fe54c0384af93be5870d26ac0d34df4cfd591",
+    "esp32s3/runtime/thread_runtime_probe/fixture.cpp": "f08089ae56f64c0d4d9995de5f92f342c041c920",
+    "esp32s3/runtime/engine_link_gate/r63_replay.py": "b75d9c76ddfc9c8c09d2fcb4bf35aef9dd72677a",
+    "esp32s3/runtime/engine_link_gate/r63_link.py": "cc39558ba7be69e03e89223dbb811789a9015119",
+    "esp32s3/runtime/thread_runtime_probe/r63_probe.py": "876bbd4d916c010b5ac435bbae4f5264706ca89d"
+  }
+}

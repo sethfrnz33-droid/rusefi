@@ -87,6 +87,13 @@ message(STATUS "${module_target}: ${source_count} required sources; object audit
 set_property(SOURCE "${F}/controllers/can/isotp/isotp.cpp" APPEND PROPERTY COMPILE_DEFINITIONS HAL_USE_CAN=1)
 
 if(RUSEFI_FULL_ENGINE_SOURCE_SET)
+    # Native class layout requires rebuilding every application object together.
+    # These two platform implementations are additional to the fixed 421-input
+    # upstream application manifest, never replacements for missing sources.
+    target_compile_definitions(${module_target} PRIVATE RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME=1)
+    target_sources(${module_target} PRIVATE
+        "${F}/hw_layer/ports/esp32s3/native_thread_runtime.cpp"
+        "${F}/hw_layer/ports/esp32s3/native_scheduler_bridge.cpp")
     target_include_directories(${module_target} PRIVATE
         "${F}/libfirmware/pt2001/include" "${F}/libfirmware/pt2001/project/rusefi/sample_code"
         "${F}/libfirmware/sent/include")

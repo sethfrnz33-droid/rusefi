@@ -37,7 +37,16 @@ class PeriodicController : public ThreadController<TStackSize>
 {
 private:
 	// time in ChibiOS time units, see CH_CFG_ST_FREQUENCY
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+    std::atomic<uint32_t> m_period; // microseconds, not the RTOS tick rate
+    static uint32_t periodFromHz(float hz) {
+        const double us = 1000000.0 / hz;
+        if (!(us >= 1.0 && us <= UINT32_MAX)) std::abort();
+        return static_cast<uint32_t>(us);
+    }
+#else
     systime_t m_period;
+#endif
 
 protected:
 
@@ -56,7 +65,11 @@ private:
     {
         OnStarted();
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+        int64_t prev = rusefi::esp32s3::nativeMonotonicUs();
+#else
         systime_t prev = chVTGetSystemTime();
+#endif
         while(!chThdShouldTerminateX()) {
             efitick_t nowNt = getTimeNowNt();
 
@@ -72,7 +85,11 @@ private:
             // If the work takes 1ms, and we wait 2ms (1 / 500hz), we actually
             // get a loop at 333 hz.  We need to wait until 2ms after we START
             // doing work, so the loop runs at a predictable 500hz.
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+            prev = rusefi::esp32s3::nativePeriodicWait(prev, m_period.load(std::memory_order_relaxed));
+#else
             prev = chThdSleepUntilWindowed(prev, chTimeAddX(prev, m_period));
+#endif
         }
 
 		criticalError("Thread died: %s", this->m_name);
@@ -82,7 +99,11 @@ public:
     PeriodicController(const char* name, tprio_t priority, float frequencyHz)
         : ThreadController<TStackSize>(name, priority)
         // First compute the period in systime_t
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+        , m_period(periodFromHz(frequencyHz))
+#else
         , m_period(static_cast<systime_t>(CH_CFG_ST_FREQUENCY / frequencyHz))
+#endif
     {
     }
 
@@ -94,7 +115,11 @@ public:
      */
     void setPeriod(int periodMs) {
     	float frequencyHz = 1000.0f / periodMs;
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+        this->m_period.store(periodFromHz(frequencyHz), std::memory_order_relaxed);
+#else
     	this->m_period = static_cast<systime_t>(CH_CFG_ST_FREQUENCY / frequencyHz);
+#endif
     }
 };
 
