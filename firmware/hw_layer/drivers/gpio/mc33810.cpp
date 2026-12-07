@@ -21,7 +21,12 @@
 
 #include "pch.h"
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && !EFI_PROD_CODE && !(BOARD_MC33810_COUNT > 0)
+// Disabled driver: preserve its original failure return without importing a foreign HAL.
+struct mc33810_config;
+#else
 #include "gpio/mc33810.h"
+#endif
 
 #if EFI_PROD_CODE && (BOARD_MC33810_COUNT > 0)
 

@@ -1,0 +1,121 @@
+{
+  "revision": "R76",
+  "parent": "485b8877486e39d6d266d3fdb15b322e4cf05816",
+  "scope": "Complete OFFLINE full-source object target and continuous original startup fixture. EFI_PROD_CODE=0, EFI_TUNER_STUDIO=0, no mapped hardware, storage disabled. Existing board/reboot/CAN refusals remain. No Ethernet refusal object linked. Not production firmware.",
+  "application_sources": 421,
+  "compiled": 421,
+  "compile_failed": 0,
+  "native_support_compiled": 6,
+  "native_support_total": 6,
+  "manifest_reconciled": 421,
+  "previous": {
+    "revision": "R75",
+    "compiled": 410,
+    "total": 421
+  },
+  "build": {
+    "returncode": 0,
+    "incremental": true,
+    "log_sha256": "9df3c3bb13138b936d41fb6c27b52186de91b3996f85739931391e6a1bdc478a",
+    "compile_database_sha256": "e747a6a8cc3faf691eca4da306f205da25c73e9ceaa82d87c9e7bd65e3961907",
+    "sdkconfig_header_sha256": "6eba9da183c1d20830915a4216ed744141dab499279a14b31865df3f8fa3c8c1",
+    "object_inventory_sha256": "71c7c9cbfb138854fb258e5ffe2c76d58a1ddcd1b2d3c90748492a019d51a581",
+    "note": "Incremental Ninja build over restored and reconciled earlier workspace, not fresh rebuild of final commit. Manifest matched against compile database, with pinned Lua mapped to original paths."
+  },
+  "recovered_sources": [
+    "controllers/modules/ethernet_console/ethernet_console.cpp",
+    "hw_layer/drivers/adc/ads7128.cpp",
+    "hw_layer/drivers/gpio/drv8860.cpp",
+    "hw_layer/drivers/gpio/l9779.cpp",
+    "hw_layer/drivers/gpio/mc33810.cpp",
+    "hw_layer/drivers/gpio/mc33972.cpp",
+    "hw_layer/drivers/gpio/tle6240.cpp",
+    "hw_layer/drivers/gpio/tle8888.cpp",
+    "hw_layer/drivers/gpio/tle9104.cpp",
+    "hw_layer/drivers/gpio/tle9201.cpp",
+    "hw_layer/smart_gpio.cpp"
+  ],
+  "disabled_driver_scope": "The nine chip drivers are disabled and preserve original negative return behavior (or no active implementation for L9779); their physical HALs were NOT ported. Smart GPIO header import corrected for nonproduction. Ethernet is inactive because TS is disabled; no network implementation or transport test.",
+  "runtime_fixes": [
+    "Initialize native watchdog even with legacy HAL_USE_WDG=0, before original periodic callbacks; no watchdog bypass.",
+    "Offline startup explicitly opts into core-1 task-dispatched scheduler callbacks; ESP32-S3 SDK does not permit FPU in ISR. Existing direct-ISR integer fixture retained. No physical timing guarantees.",
+    "Measure actual completion of original fast, slow and main-loop callbacks; require original configuration initialization and no critical firmware error at startup and checkpoints."
+  ],
+  "intermediate_failures": [
+    {
+      "cause": "Uninitialized native watchdog",
+      "elf_sha256": "798da4ab0f8af89fd7e7eab632d0b99a711093f526e71ef5ab42712abe03fe63",
+      "uart_log_sha256": "98676e57001ecf086d3cc491320e6657cf9993d8bb6c49c0fae5e05791a9da80",
+      "decoded": "tryResetWatchdog -> PeriodicSlowController::PeriodicTask -> runAndScheduleNext -> PeriodicTimerController::start -> runRusEfi"
+    },
+    {
+      "cause": "Xtensa coprocessor exception from PWM floating point in level-3 GPTimer interrupt",
+      "elf_sha256": "15e58443d1e3cd6656ab2e5cb63731898ef2f106a560deb625302fbf2ce8a5c5",
+      "uart_log_sha256": "9cd3612cdd2f37218af18640fddec69bf897cc9766837e68f7cbdf5d143e05be",
+      "decoded": "PwmConfig::togglePwmState -> timerCallback -> SingleTimerExecutor::executeAllPendingActions -> portMicrosecondTimerCallback -> on_alarm -> GPTimer ISR"
+    }
+  ],
+  "exact_tested_blobs": {
+    "firmware/rusefi.cpp": "30fdc5738339af6eb1150abcdeed4d4391021e65",
+    "firmware/controllers/engine_controller.cpp": "256295c72037b5456e4ebd028c36512f08f5bb88",
+    "firmware/controllers/core/main_loop.cpp": "3d0ce1f0af9199b8e1822cc609b634a0a287705d",
+    "firmware/controllers/modules/ethernet_console/ethernet_console.cpp": "26626bd673c6346df591ec2109c473d1a530e537",
+    "firmware/hw_layer/ports/esp32s3/native_startup_audit.h": "37b3b237f910ed1d3e4c8d5bf4c8f4657c4b0320",
+    "firmware/hw_layer/ports/esp32s3/native_scheduler_bridge.cpp": "56fb31a44f6fe9857fbfc71c56e60fc17115ced8",
+    "esp32s3/runtime/engine_link_gate/r75_startup_owner.cpp": "af9e83b9275b2c57416c13c6f2b59432c6275854",
+    "firmware/hw_layer/smart_gpio.cpp": "ef0f4be7e0b2ff1946326db49ffda67fb8622003",
+    "firmware/hw_layer/drivers/gpio/drv8860.cpp": "eb2f132bb36460e05234bbce661226a3fe6e0795",
+    "firmware/hw_layer/drivers/gpio/l9779.cpp": "a805d2682417d6df399a0229a082622873476d71",
+    "firmware/hw_layer/drivers/gpio/mc33810.cpp": "af1a885e1aa676d2fe96d6064cbe977fc928d651",
+    "firmware/hw_layer/drivers/gpio/mc33972.cpp": "64956922a37208c3ec542708c0a037a2fff84c2a",
+    "firmware/hw_layer/drivers/gpio/tle6240.cpp": "bbf33f01b5e472f0d172558f1e4429f7abee29f2",
+    "firmware/hw_layer/drivers/gpio/tle8888.cpp": "31532a2556946a99f301061c9005265db2051341",
+    "firmware/hw_layer/drivers/gpio/tle9104.cpp": "98fb57cae917359bb469c469632ad1fa2fa5cbba",
+    "firmware/hw_layer/drivers/gpio/tle9201.cpp": "4baa0330ff868ddd58cf519c57203c9d8c50799b",
+    "firmware/hw_layer/drivers/adc/ads7128.cpp": "fedad90b4a9163ed723ec7f18b4e8b1450fe9be7"
+  },
+  "link": {
+    "returncode": 0,
+    "unresolved": [],
+    "application_objects": 421,
+    "native_support_objects": 6,
+    "diagnostic_fixture_objects": 1,
+    "can_refusal_fixture_objects": 1,
+    "combined_inputs": 429,
+    "combined_sha256": "386fab2ed2d8314472de5f9facf26475c504b72a7a76fc2cd4859a219a948e5a",
+    "owner_object_sha256": "d1b3f5f059ef8a6bfb40b234c7d18ff0bc11c51abc605aa3d6465d7ce23af855",
+    "command_sha256": "30144351aba83db93dd33405670c42980848e4c4a34c956401742135a431aa04",
+    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "elf_sha256": "eaf4ebd4df176b60e8ae652ff84cdcef7edcbd3f5ff38008c8a9a6b3251c1e63"
+  },
+  "emulator": {
+    "version": "esp-emu 1.4.0",
+    "returncode": 0,
+    "app_bin_sha256": "f76a64801f3ac9b1c8767d1cbdb1bc0e3f5cb1a72acc31a84a32f1ffd63a5415",
+    "image_sha256": "99575774394f8c865499aa1a93d7042c2f25827237745f9a8949d7eaf72d4b2a",
+    "uart_log_sha256": "ca2ba814bd8987551270fa81ce3c75464c4224f810981b0de5decd397fd6f9ef",
+    "marker": "CONTINUOUS STARTUP PASS | original config and periodic callbacks | no physical I/O",
+    "windows": [
+      {
+        "elapsed_us": 1000169,
+        "fast": 197,
+        "slow": 19,
+        "main": 1000
+      },
+      {
+        "elapsed_us": 1000163,
+        "fast": 197,
+        "slow": 20,
+        "main": 1000
+      }
+    ],
+    "total": {
+      "elapsed_us": 2000332,
+      "fast": 394,
+      "slow": 39,
+      "main": 2000
+    },
+    "note": "Exit-on marker returned zero, no panic in successful trace. This proves callback completion in two windows, not all module features, sustained endurance, trigger simulation, timing tolerance or full engine control."
+  },
+  "limitations": "Original no-I/O startup fixture and board/CAN/reboot refusal still required; no production pin assignment, persistent fault record, storage, TS transport, enabled chip drivers or physical I/O validated. Scheduler task-dispatch timing is experimental and does not establish actuator deadlines. Original default configuration logged setTpsAccelLen length zero and no MAP averaging support. Previous offline SDK Python preflight bypass remains. Never flash fixture."
+}

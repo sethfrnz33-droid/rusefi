@@ -10,6 +10,7 @@
 #include "smart_gpio.h"
 #include "hardware.h"
 #include "gpio_ext.h"
+#if !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) || EFI_PROD_CODE
 #include "drivers/gpio/tle6240.h"
 #include "drivers/gpio/mc33972.h"
 #include "drivers/gpio/mc33810.h"
@@ -19,6 +20,7 @@
 #include "drivers/gpio/tle9104.h"
 #include "drivers/gpio/can_gpio_msiobox.h"
 #include "drivers/gpio/hbridge_gpio.h"
+#endif
 
 #if EFI_PROD_CODE
 

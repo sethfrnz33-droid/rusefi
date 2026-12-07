@@ -1,0 +1,16 @@
+Selected successful ESP-EMU UART lines, ANSI escapes removed:
+I (190) startup-gate: ORIGINAL STARTUP ENTER
+I (190) startup-gate: OFFLINE BOARD CALLBACK | no physical mapping
+I (190) startup-gate: MCU FOUNDATION READY | IDF initialized
+initHardware()
+msg`Ethernet console inactive: TunerStudio disabled (offline audit)`
+initHardware() OK!
+LUA loading script length: 0...
+LUA script loaded successfully!
+setTpsAccelLen: Length should be positive [0]
+No MapAveraging support!
+msg`Running main loop`
+msg`STARTUP AUDIT window=1 elapsed_us=1000169 fast=197 slow=19 main=1000`
+msg`STARTUP AUDIT window=2 elapsed_us=1000163 fast=197 slow=20 main=1000`
+msg`CONTINUOUS STARTUP PASS | original config and periodic callbacks | no physical I/O`
+Emulator exit status 0 using --exit-on 'CONTINUOUS STARTUP PASS'.

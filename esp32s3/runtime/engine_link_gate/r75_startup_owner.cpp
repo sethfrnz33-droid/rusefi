@@ -34,7 +34,9 @@ extern "C" [[noreturn]] void rebootNow() {
     ESP_LOGE("startup-gate", "REBOOT UNAVAILABLE | refusing reboot");
     std::abort();
 }
+void enableOfflineSchedulerTaskDispatch();
 static void startupTask(void*) {
+    enableOfflineSchedulerTaskDispatch();
     ESP_LOGI("startup-gate", "ORIGINAL STARTUP ENTER");
     runNativeRusEfiStartup();
 }

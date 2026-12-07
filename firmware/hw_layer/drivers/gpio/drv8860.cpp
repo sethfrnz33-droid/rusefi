@@ -15,7 +15,12 @@
 #include "pch.h"
 
 #include "gpio/gpio_ext.h"
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && !EFI_PROD_CODE && !(BOARD_DRV8860_COUNT > 0)
+// Disabled driver: preserve its original failure return without importing a foreign HAL.
+struct drv8860_config;
+#else
 #include "gpio/drv8860.h"
+#endif
 
 #if EFI_PROD_CODE && (BOARD_DRV8860_COUNT > 0)
 

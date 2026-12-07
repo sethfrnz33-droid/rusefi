@@ -31,7 +31,12 @@
 
 #include "pch.h"
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && !EFI_PROD_CODE && !(BOARD_TLE8888_COUNT > 0)
+// Disabled driver: preserve its original failure return without importing a foreign HAL.
+struct tle8888_config;
+#else
 #include "gpio/tle8888.h"
+#endif
 
 #if (BOARD_TLE8888_COUNT > 0)
 

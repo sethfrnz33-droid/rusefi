@@ -30,7 +30,12 @@
 
 #include "pch.h"
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && !EFI_PROD_CODE && !(BOARD_L9779_COUNT > 0)
+// Disabled driver: preserve its original failure return without importing a foreign HAL.
+struct l9779_config;
+#else
 #include "gpio/l9779.h"
+#endif
 #include "gpio/l9779_spi.h"
 #include "gpio/l9779_startup.h"
 

@@ -5,7 +5,12 @@
 
 #include "pch.h"
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && !EFI_PROD_CODE && !(BOARD_ADS7128_COUNT > 0)
+// Disabled driver: preserve its original failure return without importing a foreign HAL.
+struct ads7128_config;
+#else
 #include "ads7128.h"
+#endif
 
 #if EFI_PROD_CODE && (BOARD_ADS7128_COUNT > 0)
 

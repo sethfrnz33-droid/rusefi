@@ -2,6 +2,18 @@
 
 #if EFI_ETHERNET
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && !EFI_TUNER_STUDIO
+// EthernetConsoleModule serves TunerStudio only. Keep its registered class ABI
+// in the full-source audit, but do not start a transport when TS is disabled.
+// This is not an Ethernet driver or a successful network initialization.
+#if EFI_PROD_CODE || !defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
+#error "Native Ethernet console requires an implemented production transport"
+#endif
+#include "loggingcentral.h"
+void EthernetConsoleModule::initNoConfiguration() {
+    efiPrintf("Ethernet console inactive: TunerStudio disabled (offline audit)");
+}
+#else
 #include "lwipthread.h"
 
 #include "lwip/sockets.h"
@@ -178,4 +190,5 @@ void EthernetConsoleModule::initNoConfiguration() {
 	}
 }
 
+#endif // native offline TS-disabled audit
 #endif // EFI_ETHERNET

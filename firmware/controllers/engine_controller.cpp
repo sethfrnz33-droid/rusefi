@@ -80,6 +80,9 @@
 #include "init.h"
 #if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
 #include "mpu_watchdog.h"
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
+#include "native_startup_audit.h"
+#endif
 #include "allsensors.h"
 #include "hardware.h"
 #include <new>
@@ -135,6 +138,9 @@ static void doPeriodicSlowCallback();
 class PeriodicFastController : public PeriodicTimerController {
 	void PeriodicTask() override {
 		engine->periodicFastCallback();
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
+        rusefi::esp32s3::startup_audit::fast.fetch_add(1, std::memory_order_relaxed);
+#endif
 	}
 
 	int getPeriodMs() override {
@@ -145,6 +151,9 @@ class PeriodicFastController : public PeriodicTimerController {
 class PeriodicSlowController : public PeriodicTimerController {
 	void PeriodicTask() override {
 		doPeriodicSlowCallback();
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
+        rusefi::esp32s3::startup_audit::slow.fetch_add(1, std::memory_order_relaxed);
+#endif
 	}
 
 	int getPeriodMs() override {

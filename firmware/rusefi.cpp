@@ -138,6 +138,7 @@
 #include "esp_err.h"
 #include "engine_controller.h"
 #include "loggingcentral.h"
+#include "mpu_watchdog.h"
 // Must preserve the port's first-fault-wins reboot record; no no-op fallback.
 void nativeLogCommandReboot();
 #else
@@ -153,6 +154,9 @@ void nativeLogCommandReboot();
 
 #include <setjmp.h>
 #include "extra_flash_pages.h"
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
+#include "native_startup_audit.h"
+#endif
 
 #if EFI_ENGINE_EMULATOR
 #include "engine_emulator.h"
@@ -239,7 +243,7 @@ void runRusEfi() {
 	startLoggingProcessor();
 #endif
 
-#if HAL_USE_WDG
+#if HAL_USE_WDG || defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
 	setWatchdogResetPeriod(WATCHDOG_RESET_MS);
 	startWatchdog();
 #endif // HAL_USE_WDG
@@ -355,6 +359,10 @@ void initEfiWithConfig() {
 
 		// This has to happen after RegisteredOutputPins are init'd: otherwise no change will be detected, and no init will happen
 		rememberCurrentConfiguration();
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
+        if (hasFirmwareError()) std::abort();
+        rusefi::esp32s3::startup_audit::configInitialized.store(true, std::memory_order_release);
+#endif
 
 	#if EFI_PERF_METRICS
 		initTimePerfActions();
@@ -366,6 +374,15 @@ void initEfiWithConfig() {
 void runMainLoop() {
 	efiPrintf("Running main loop");
 	main_loop_started = true;
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
+    // Measure completed original periodic callbacks in two independent windows.
+    // The SDK and native engine watchdog remain enabled throughout.
+    namespace audit = rusefi::esp32s3::startup_audit;
+    if (!audit::configInitialized.load(std::memory_order_acquire) || hasFirmwareError()) std::abort();
+    unsigned auditWindows = 0, auditSleeps = 0;
+    auto start = esp_timer_get_time();
+    uint32_t oldFast = audit::fast.load(), oldSlow = audit::slow.load(), oldMain = audit::main.load();
+#endif
 	/**
 	 * This loop is the closes we have to 'main loop' - but here we only publish the status. The main logic of engine
 	 * control is around main_trigger_callback
@@ -378,6 +395,18 @@ void runMainLoop() {
 #endif /* EFI_CLI_SUPPORT */
 
 		chThdSleepMilliseconds(200);
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
+        if (auditWindows < 2 && ++auditSleeps == 5) {
+            auto now = esp_timer_get_time();
+            auto fast = audit::fast.load(), slow = audit::slow.load(), main = audit::main.load();
+            if (hasFirmwareError() || now <= start || fast == oldFast || slow == oldSlow || main == oldMain) std::abort();
+            efiPrintf("STARTUP AUDIT window=%u elapsed_us=%lld fast=%u slow=%u main=%u", auditWindows+1,
+                static_cast<long long>(now-start), static_cast<unsigned>(fast-oldFast),
+                static_cast<unsigned>(slow-oldSlow), static_cast<unsigned>(main-oldMain));
+            start=now; oldFast=fast; oldSlow=slow; oldMain=main; auditSleeps=0;
+            if (++auditWindows == 2) efiPrintf("CONTINUOUS STARTUP PASS | original config and periodic callbacks | no physical I/O");
+        }
+#endif
 	}
 }
 

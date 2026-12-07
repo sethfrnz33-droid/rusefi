@@ -19,7 +19,12 @@
 
 #include "global.h"
 #include "gpio/gpio_ext.h"
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && !EFI_PROD_CODE && !(BOARD_MC33972_COUNT > 0)
+// Disabled driver: preserve its original failure return without importing a foreign HAL.
+struct mc33972_config;
+#else
 #include "gpio/mc33972.h"
+#endif
 
 #if (BOARD_MC33972_COUNT > 0)
 

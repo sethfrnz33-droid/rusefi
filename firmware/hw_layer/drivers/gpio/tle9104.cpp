@@ -1,6 +1,11 @@
 #include "pch.h"
 #include "gpio/gpio_ext.h"
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && !EFI_PROD_CODE && !(BOARD_TLE9104_COUNT > 0)
+// Disabled driver: preserve its original failure return without importing a foreign HAL.
+struct tle9104_config;
+#else
 #include "gpio/tle9104.h"
+#endif
 #include "ign_voltage_gatekeeper.h"
 
 #if defined(BOARD_TLE9104_COUNT) && BOARD_TLE9104_COUNT > 0

@@ -23,7 +23,12 @@
 #include "pch.h"
 
 #include "gpio/gpio_ext.h"
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && !EFI_PROD_CODE && !(BOARD_TLE6240_COUNT > 0)
+// Disabled driver: preserve its original failure return without importing a foreign HAL.
+struct tle6240_config;
+#else
 #include "gpio/tle6240.h"
+#endif
 
 #if defined(BOARD_TLE6240_COUNT) && (BOARD_TLE6240_COUNT > 0)
 

@@ -6,6 +6,9 @@
 #include "thread_priority.h"
 #include "main_loop.h"
 #include "main_loop_controller.h"
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
+#include "native_startup_audit.h"
+#endif
 
 MainLoop::MainLoop()
 	: PeriodicController("MainLoop", PRIO_MAIN_LOOP, MAIN_LOOP_RATE)
@@ -65,6 +68,9 @@ void MainLoop::PeriodicTask(efitick_t nowNt) {
 	if (currentLoopPeriod & FAST_CALLBACK_RATE) {
 	   //TODO: main_loop fast callback
 	}
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
+    rusefi::esp32s3::startup_audit::main.fetch_add(1, std::memory_order_relaxed);
+#endif
 }
 
 void initMainLoop() {
