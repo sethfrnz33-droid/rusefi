@@ -49,14 +49,15 @@ void task(void*) {
     while(!r78LoadReady.load(std::memory_order_acquire))vTaskDelay(1);
     auto start=getTimeNowNt()+US2NT(20000);
     constexpr unsigned cycles=30;
-    unsigned stage=0;
-    for (unsigned rpm:{600u,1500u,3000u,9000u}) {
-        r78LoadStage.store(++stage,std::memory_order_release);
-        maxLate=0;
+    unsigned stage=0, previousRpm=600, rampCycles=0, rampEdges=0;
+    unsigned overduePhases=0;
+    efitick_t priorCompleted=0;
+    auto feedCycle = [&](unsigned rpm) {
         const double cycleNt=double(shape.getCycleDuration())*60000000.0*US_TO_NT_MULTIPLIER/(360.0*rpm);
-        const auto stageEdges=edges;
-        for(unsigned rev=0;rev<cycles;rev++) for(unsigned j=0;j<shape.getSize();j++) {
-            const auto stamp=start+static_cast<efitick_t>(std::llround((rev+double(shape.wave.getSwitchTime(j)))*cycleNt));
+        for(unsigned j=0;j<shape.getSize();j++) {
+            const auto stamp=start+static_cast<efitick_t>(std::llround(double(shape.wave.getSwitchTime(j))*cycleNt));
+            // Count a feeder backlog instead of silently catching up with historical timestamps.
+            if(priorCompleted>stamp) ++overduePhases;
             waitUntil(stamp);
             const auto late=getTimeNowNt()-stamp; if(late>maxLate)maxLate=late;
             for(unsigned ch=0;ch<2;ch++) {
@@ -65,14 +66,46 @@ void task(void*) {
                 rising ^= ch==0?engineConfiguration->invertPrimaryTriggerSignal:engineConfiguration->invertSecondaryTriggerSignal;
                 handleShaftSignal(ch,rising,stamp); ++edges;
             }
+            priorCompleted=getTimeNowNt();
             require(!hasFirmwareError(),"firmware error during trigger feed");
         }
+        start+=static_cast<efitick_t>(std::llround(cycleNt));
+    };
+    for (unsigned rpm:{600u,1500u,3000u,9000u}) {
+        // The original 3:1 instantaneous speed step was not a clean-engine
+        // stimulus. Keep the historical R78 log as an abrupt-step fault case.
+        // Bound each successive revolution's speed change to <=1 percent.
+        // Stage 0 during ramps prevents counting transient RPM as steady telemetry.
+        r78LoadStage.store(0,std::memory_order_release);
+        maxLate=0;
+        const auto rampStartEdges=edges;
+        const auto rampStartCycles=rampCycles;
+        const auto rampStartOverdue=overduePhases;
+        while(previousRpm<rpm) {
+            const unsigned step=previousRpm/100;
+            require(step>0,"invalid ramp speed");
+            previousRpm += step<rpm-previousRpm?step:rpm-previousRpm;
+            feedCycle(previousRpm);
+            ++rampCycles;
+            require(tc.triggerState.getShaftSynchronized(),"shaft synchronization during ramp");
+        }
+        rampEdges+=edges-rampStartEdges;
+        if(rampCycles!=rampStartCycles) ESP_LOGI(tag,"RAMP target=%u cycles=%u edges=%u max_late_ticks=%lld overdue_phases=%u",rpm,rampCycles-rampStartCycles,edges-rampStartEdges,(long long)maxLate,overduePhases-rampStartOverdue);
+        r78LoadStage.store(++stage,std::memory_order_release);
+        maxLate=0;
+        const auto stageEdges=edges;
+        const auto stageOverdue=overduePhases;
+        for(unsigned rev=0;rev<cycles;rev++) {
+            feedCycle(rpm);
+            if(rev>0 || stage>1) require(tc.triggerState.getShaftSynchronized(),"shaft synchronization during steady run");
+        }
         float actual=engine->rpmCalculator.getCachedRpm();
-        ESP_LOGI(tag,"RPM expected=%u actual=%d synchronized=%d edges=%u max_late_ticks=%lld",rpm,int(actual),int(tc.triggerState.getShaftSynchronized()),edges-stageEdges,(long long)maxLate);
+        ESP_LOGI(tag,"RPM expected=%u actual=%d synchronized=%d edges=%u max_late_ticks=%lld overdue_phases=%u",rpm,int(actual),int(tc.triggerState.getShaftSynchronized()),edges-stageEdges,(long long)maxLate,overduePhases-stageOverdue);
         require(tc.triggerState.getShaftSynchronized(),"shaft synchronization");
         require(std::isfinite(actual)&&std::abs(actual-rpm)<=rpm*0.05f,"RPM tolerance");
-        start+=static_cast<efitick_t>(std::llround(cycles*cycleNt));
     }
+    ESP_LOGI(tag,"FEED TIMING | ramp_cycles=%u ramp_edges=%u total_edges=%u overdue_phases=%u",rampCycles,rampEdges,edges,overduePhases);
+    require(overduePhases==0,"synthetic feeder missed a subsequent phase deadline");
     vTaskDelay(pdMS_TO_TICKS(2000));
     r78LoadStage.store(5,std::memory_order_release);
     while(!r78LoadDone.load(std::memory_order_acquire))vTaskDelay(1);
