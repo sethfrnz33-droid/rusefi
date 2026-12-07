@@ -1,0 +1,140 @@
+{
+  "revision": "R55",
+  "scope": "Cumulative R54 full object audit plus one targeted successful compile with the original recovered wideband header. No full replay this pass; no full target linkage or production execution.",
+  "controller_sources": 216,
+  "object_compiled": 198,
+  "failed_or_not_retested": 18,
+  "previous_object_compiled": 197,
+  "recovered_count": 1,
+  "registered_modules": 47,
+  "standalone_validated": 1,
+  "full_engine_integrated": 0,
+  "recovered": [
+    "controllers/sensors/impl/AemXSeriesLambda.cpp"
+  ],
+  "failures": [
+    {
+      "source": "controllers/algo/engine_type_impl.cpp",
+      "first_blocker": "magic_enum.hpp: missing pinned submodule"
+    },
+    {
+      "source": "controllers/bench_test.cpp",
+      "first_blocker": "chibios_rt::CounterSemaphore"
+    },
+    {
+      "source": "controllers/can/can_bench_test.cpp",
+      "first_blocker": "PAL_MODE_OUTPUT_PUSHPULL"
+    },
+    {
+      "source": "controllers/can/can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/can/isotp/isotp.cpp",
+      "first_blocker": "threads_queue_t and OSAL wait/lock interfaces"
+    },
+    {
+      "source": "controllers/can/rusefi_wideband.cpp",
+      "first_blocker": "ch.h"
+    },
+    {
+      "source": "controllers/core/error_handling.cpp",
+      "first_blocker": "chvsnprintf, silentUnitTest, non-production exception handling"
+    },
+    {
+      "source": "controllers/engine_controller.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller_misc.cpp",
+      "first_blocker": "incomplete FreeRTOS task control block"
+    },
+    {
+      "source": "controllers/lua/lua.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_class_adapters.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_heap.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_ext.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_registry.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_util.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/modules/ethernet_console/ethernet_console.cpp",
+      "first_blocker": "lwipthread.h"
+    }
+  ],
+  "missing_submodules": [
+    {
+      "path": "firmware/ext/lua",
+      "url": "https://github.com/rusefi/lua",
+      "commit": "037aa8bd0741c66ef886f12170987a94aaeaa602"
+    },
+    {
+      "path": "firmware/controllers/lua/luaaa",
+      "url": "https://github.com/rusefi/luaaa",
+      "commit": "29def3243f6a6c13bdfaf248a9ee52f2e4b72364"
+    },
+    {
+      "path": "firmware/controllers/can/wideband_firmware",
+      "url": "https://github.com/rusefi/wideband",
+      "commit": "f96da648d6308b5e80f386ff64111c0bd61ce457"
+    },
+    {
+      "path": "firmware/ext/magic_enum",
+      "url": "https://github.com/Neargye/magic_enum",
+      "commit": "7d87efb4a3dddbbe8caa9ca14eff05ede1102ab8"
+    }
+  ],
+  "wideband_header": {
+    "commit": "f96da648d6308b5e80f386ff64111c0bd61ce457",
+    "git_blob": "8b1f6365e16ed88374732d0bd546d7c3c4b2c9e6",
+    "verified_local": true,
+    "scope": "Only for_rusefi/wideband_can.h recovered, not entire submodule"
+  },
+  "symbol_inventory": {
+    "objects": 198,
+    "distinct_defined_symbols": 4371,
+    "distinct_strong_undefined_symbols": 821,
+    "unresolved_within_controller_set": 183,
+    "objects_without_global_definitions": 10,
+    "scope": "Symbol inventory only; not an actual link. Undefined symbols may be satisfied by other source files, SDK or libraries."
+  },
+  "periodic_probe": {
+    "sdk": "ESP-IDF 5.3.1",
+    "emulator": "ESP-EMU 1.4.0",
+    "tick_hz": 100,
+    "period_us": 1000,
+    "callbacks": 2000,
+    "skipped": 33,
+    "max_late_us": 15,
+    "early_wakes": 0,
+    "elapsed_us": 2032000,
+    "watchdog_enabled": true,
+    "watchdog_warning_observed": false,
+    "image_sha256": "4c4d4346e89429efd4e7321071030e5d35f1d4b662c9ae4e0ccc00bdc1e41d33",
+    "scope": "Isolated no-I/O timer probe, not original PeriodicController integration or full engine test"
+  }
+}

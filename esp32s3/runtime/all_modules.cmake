@@ -27,7 +27,7 @@ foreach(subdir controllers util hw_layer init console ext_algo development libfi
     endforeach()
 endforeach()
 list(REMOVE_DUPLICATES extra_includes)
-target_include_directories(rusefi_all_modules PRIVATE "${CMAKE_CURRENT_LIST_DIR}" ${extra_includes}
+target_include_directories(rusefi_all_modules PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${CMAKE_CURRENT_LIST_DIR}/pinned_headers" ${extra_includes}
     "${F}/libfirmware/can" "${F}/config/boards"
     "${F}/ext/lua" "${F}/controllers/lua/luaaa" "${F}/ext/magic_enum/include/magic_enum" "${F}/hw_layer/ports/esp32s3" "${F}/live_data_generated")
 target_include_directories(rusefi_all_modules BEFORE PRIVATE "${CMAKE_CURRENT_LIST_DIR}/main/generated_proteus_f7")
