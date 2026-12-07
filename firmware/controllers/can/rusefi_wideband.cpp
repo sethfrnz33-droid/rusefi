@@ -36,7 +36,31 @@ size_t getWidebandBus() {
 
 #define EVT_BOOTLOADER_ACK EVENT_MASK(0)
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+#include "native_wideband_ack.h"
+static rusefi::esp32s3::NativeWidebandAck& nativeAck() {
+	static rusefi::esp32s3::NativeWidebandAck ack;
+	return ack;
+}
+#else
 static thread_t* waitingBootloaderThread = nullptr;
+#endif
+
+static void beginWidebandAck() {
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	nativeAck().begin();
+#else
+	chEvtGetAndClearEvents(EVT_BOOTLOADER_ACK);
+	waitingBootloaderThread = chThdGetSelfX();
+#endif
+}
+static void endWidebandAck() {
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	nativeAck().end();
+#else
+	waitingBootloaderThread = nullptr;
+#endif
+}
 static char widebandRestart = 0;
 
 void handleWidebandCan(const size_t busIndex, const CANRxFrame& frame) {
@@ -70,15 +94,23 @@ void handleWidebandCan(const size_t busIndex, const CANRxFrame& frame) {
 		return;
 	}
 
-	// Wake thread in any case
+	// Wake the active request without retaining its task handle in RX.
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	nativeAck().signal();
+#else
 	auto t = waitingBootloaderThread;
 	if (t) {
 		chEvtSignal(t, EVT_BOOTLOADER_ACK);
 	}
+#endif
 }
 
 bool waitAck(int timeout = 1000) {
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	return timeout >= 0 && nativeAck().wait(static_cast<unsigned>(timeout));
+#else
 	return chEvtWaitAnyTimeout(EVT_BOOTLOADER_ACK, TIME_MS2I(timeout)) != 0;
+#endif
 }
 
 static void setStatus(can_wbo_re_status_e status)
@@ -104,11 +136,7 @@ void setWidebandOffsetNoWait(uint8_t hwIndex, uint8_t index) {
 void setWidebandOffset(uint8_t hwIndex, uint8_t index) {
 	setStatus(WBO_RE_BUSY);
 
-	// Clear any pending acks for this thread
-	chEvtGetAndClearEvents(EVT_BOOTLOADER_ACK);
-
-	// Send messages to the current thread when acks come in
-	waitingBootloaderThread = chThdGetSelfX();
+	beginWidebandAck();
 
 	efiPrintf("***************************************");
 	efiPrintf("          WIDEBAND INDEX SET");
@@ -128,7 +156,7 @@ void setWidebandOffset(uint8_t hwIndex, uint8_t index) {
 		setStatus(WBO_RE_DONE);
 	}
 
-	waitingBootloaderThread = nullptr;
+	endWidebandAck();
 }
 
 void setWidebandSensorType(uint8_t hwIndex, uint8_t type) {
@@ -136,11 +164,7 @@ void setWidebandSensorType(uint8_t hwIndex, uint8_t type) {
 
 	setStatus(WBO_RE_BUSY);
 
-	// Clear any pending acks for this thread
-	chEvtGetAndClearEvents(EVT_BOOTLOADER_ACK);
-
-	// Send messages to the current thread when acks come in
-	waitingBootloaderThread = chThdGetSelfX();
+	beginWidebandAck();
 
 	{
 		// Note position of hwIndex, compared to WB_MSG_SET_INDEX
@@ -157,7 +181,7 @@ void setWidebandSensorType(uint8_t hwIndex, uint8_t type) {
 		setStatus(WBO_RE_DONE);
 	}
 
-	waitingBootloaderThread = nullptr;
+	endWidebandAck();
 }
 
 void pingWideband(uint8_t hwIndex) {
@@ -172,11 +196,7 @@ void pingWideband(uint8_t hwIndex) {
 	engine->outputChannels.canReWidebandFwYear = 0;
 #endif
 
-	// Clear any pending acks for this thread
-	chEvtGetAndClearEvents(EVT_BOOTLOADER_ACK);
-
-	// Send messages to the current thread when acks come in
-	waitingBootloaderThread = chThdGetSelfX();
+	beginWidebandAck();
 
 	{
 		// TODO: replace magic number with WB_MSG_PING after updating Wideband submodule
@@ -193,7 +213,7 @@ void pingWideband(uint8_t hwIndex) {
 		setStatus(WBO_RE_DONE);
 	}
 
-	waitingBootloaderThread = nullptr;
+	endWidebandAck();
 }
 
 void restartWideband() {
@@ -241,11 +261,7 @@ static int updateWidebandFirmwarePrepare(size_t bus, uint8_t hwIndex) {
 
 	setStatus(WBO_RE_BUSY);
 
-	// Clear any pending acks for this thread
-	chEvtGetAndClearEvents(EVT_BOOTLOADER_ACK);
-
-	// Send messages to the current thread when acks come in
-	waitingBootloaderThread = chThdGetSelfX();
+	beginWidebandAck();
 
 	efiPrintf("***************************************");
 	efiPrintf("        WIDEBAND FIRMWARE UPDATE");
@@ -316,7 +332,7 @@ static int updateWidebandFirmwareFinalize(size_t bus, uint8_t /* hwIndex */) {
 
 	if (!waitAck()) {
 		efiPrintf("Wideband Update ERROR: No ack on reboot command");
-		waitingBootloaderThread = nullptr;
+		endWidebandAck();
 		return -1;
 	}
 
@@ -397,7 +413,7 @@ void updateWidebandFirmwareFromFile(uint8_t hwIndex)
 	setStatus(WBO_RE_DONE);
 
 exit:
-	waitingBootloaderThread = nullptr;
+	endWidebandAck();
 	f_close(&fil);
 #else
 	// Not supported
@@ -443,7 +459,7 @@ void updateWidebandFirmware(uint8_t hwIndex) {
 	setStatus(WBO_RE_DONE);
 
 exit:
-	waitingBootloaderThread = nullptr;
+	endWidebandAck();
 }
 
 #endif // EFI_WIDEBAND_FIRMWARE_UPDATE

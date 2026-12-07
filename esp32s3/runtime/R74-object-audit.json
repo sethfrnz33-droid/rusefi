@@ -1,0 +1,70 @@
+{
+  "revision": "R74",
+  "parent": "cc1e7038f90a1403db52fe7945a6e834607d6158",
+  "scope": "Offline no-I/O original Engine construction fixture, not original main.cpp startup or production application. EFI_PROD_CODE=0 and EFI_TUNER_STUDIO=0. Existing Ethernet refusal and new explicit no-board CAN fixture linked. No physical I/O.",
+  "application_sources": 421,
+  "compiled": 410,
+  "compile_failed": 11,
+  "native_support_compiled": 6,
+  "native_support_total": 6,
+  "build": {
+    "returncode": 1,
+    "failed_ninja_outputs": 11,
+    "compile_database_sha256": "e747a6a8cc3faf691eca4da306f205da25c73e9ceaa82d87c9e7bd65e3961907",
+    "sdkconfig_header_sha256": "6eba9da183c1d20830915a4216ed744141dab499279a14b31865df3f8fa3c8c1",
+    "log_sha256": "5dd64baf1933b1d11c7dfb612646b37b00524b0970b9a1b07b0e00c9046a03a6",
+    "foundation_sdk_elf_returncode": 0,
+    "foundation_sdk_log_sha256": "202c5f5d20fd74489d99e15124f94dc06b349d7e3525f5a16c8eb391fab9bd9d"
+  },
+  "initial_link": {
+    "returncode": 1,
+    "unresolved": [
+      "chEvtSignal(tskTaskControlBlock*, unsigned long)",
+      "chThdGetSelfX()",
+      "onApplyPreset()",
+      "nativeCanBoardPins(NativeCanBoardPins&)",
+      "chEvtWaitAnyTimeout(unsigned long, unsigned long)",
+      "chEvtGetAndClearEvents(unsigned long)",
+      "nativeCanStopChangedPins()",
+      "nativeCanStartChangedPins()"
+    ],
+    "ethernet_refusal": true,
+    "log_sha256": "1990196826187904aafe5802ec4fe94e1822459c5cc065b8e325cf9ec6fe6c87"
+  },
+  "exact_tested_blobs": {
+    "firmware/controllers/engine_controller_misc.cpp": "4e68f44443dbb9856f9c44afa5a9a78405ae09a9",
+    "firmware/controllers/can/rusefi_wideband.cpp": "32fe0dcdb974541af928c7ecf8dbc141258e89bc",
+    "firmware/hw_layer/ports/esp32s3/native_wideband_ack.h": "0402cd872e806414b1999925af8a2e319cdd176e",
+    "esp32s3/runtime/engine_link_gate/can_board_unavailable.cpp": "e42df4ce2d5ffa14e2932053fbc18e9c4df2adc0",
+    "esp32s3/runtime/engine_link_gate/r65_engine_owner.cpp": "479cbb4ca51009053ab3e272bfe34929dc2963dc"
+  },
+  "final_link": {
+    "returncode": 0,
+    "unresolved": [],
+    "application_objects": 410,
+    "native_support_objects": 6,
+    "diagnostic_fixture_objects": 1,
+    "refusal_fixture_objects": 2,
+    "combined_inputs": 419,
+    "combined_sha256": "1c42560d3d29b1d41d9525f5c3244cacd9a5a0019b12a0eb6fc3dba724d8c775",
+    "owner_object_sha256": "4b92026aab68ca9c11cc48bcf70396b862830a2bdad420c6b8867515a783202b",
+    "link_command_sha256": "0c64b06a0ac649be112dbc5db92c12cd20d77a1ee6077f5b776ad6a6881c04bb",
+    "elf_sha256": "8f65d34c2bd6388750f67d4355675898fdad1d4ea9750795ef0fde4fd54b6ff6",
+    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "emulator": {
+    "version": "esp-emu 1.4.0",
+    "image_sha256": "e5b8f80d169c5c7eb9a556529bf4fa2ba1fe6aa7f40d6e9a40f0efcb2028e051",
+    "app_bin_sha256": "b5cfb312dcd4895e79e31dc0fa61d4ceb6b4c475e13ddb186c946ad7d4dde81a",
+    "log_snapshot_sha256": "3b4efee5c0fb4c929d829707dffdbf3ae485b305a8be5ba9fbd999668f37ab78",
+    "result": "PASS marker observed in live run, not process exit status",
+    "checks": 4385,
+    "engine_bytes": 22880,
+    "lua_calculations": 256,
+    "scheduler_events": 512,
+    "max_late_ticks": 6,
+    "ack_primitive": "PASS: unsolicited signal ignored, coalesced repeats, zero wait, cross-core signal, timeout, repeat end",
+    "marker": "ENGINE CONSTRUCTION PASS | checks=4385 | no module startup or I/O"
+  },
+  "limitations": "No actual physical CAN frame exchange, board mapping, TS networking, wideband firmware update, live sensor/actuator or original module initialization. Missing Ethernet and ten HAL-dependent application objects remain. Dedicated ACK helper tested in isolation inside the linked fixture, not through wideband CAN transactions. Existing generic ACK protocol cannot distinguish delayed old replies; task owners must complete session cleanup. No full production ELF."
+}

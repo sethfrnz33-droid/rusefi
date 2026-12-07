@@ -15,6 +15,7 @@
 #include "rusefi_lua.h"
 #include "lua_heap.h"
 #include "engine_controller.h"
+#include "native_wideband_ack.h"
 void constructNativeEngine();
 static unsigned checks=0;
 static void check(bool ok) { ++checks; if (!ok) { ESP_LOGE("engine-link", "check %u failed", checks); std::abort(); } }
@@ -27,6 +28,23 @@ static void recordEvent(FixtureEvent* ev) {
     ev->order=dispatched.fetch_add(1,std::memory_order_release);
 }
 static void engineTask(void*) {
+    // Exercise the native ACK primitive only, with no CAN transport.
+    static rusefi::esp32s3::NativeWidebandAck ack;
+    ack.signal(); // unsolicited signal is discarded
+    ack.begin();
+    check(!ack.wait(0));
+    ack.signal(); ack.signal();
+    check(ack.wait(0)); check(!ack.wait(0));
+    ack.end(); ack.end();
+    ack.begin();
+    check(xTaskCreatePinnedToCore([](void* p) {
+        static_cast<rusefi::esp32s3::NativeWidebandAck*>(p)->signal();
+        vTaskDelete(nullptr);
+    }, "ack_fixture", 4096, &ack, 5, nullptr, 0) == pdPASS);
+    check(ack.wait(1000));
+    ack.end();
+    ack.begin(); check(!ack.wait(25)); ack.end();
+    ESP_LOGI("engine-link", "NATIVE ACK PASS | no CAN I/O");
     portInitMicrosecondTimer();
     check(esp32s3SchedulerClockReady());
     constructNativeEngine();

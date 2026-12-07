@@ -35,3 +35,10 @@ void irqEnterHook() {}
 void irqExitHook() {}
 void contextSwitchHook() {}
 #endif /* ENABLE_PERF_TRACE */
+
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && !EFI_TUNER_STUDIO
+// CAN-originated preset commands share the actual refresh timer even without TS transport.
+void onApplyPreset() {
+	engine->engineTypeChangeTimer.reset();
+}
+#endif

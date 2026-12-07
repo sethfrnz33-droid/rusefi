@@ -1,0 +1,10 @@
+R74 live ESP-EMU serial output (ANSI colors removed; selected lines only):
+I (216) engine-link: NATIVE ACK PASS | no CAN I/O
+I (216) engine-link: ENGINE CONSTRUCTED | bytes=22880
+I (216) engine-link: ENGINE CONFIG INITIALIZED
+I (216) engine-link: ENGINE DEFAULTS AND DATA STRUCTURES INITIALIZED
+LUA: Tearing down instance...
+I (216) engine-link: ENGINE LUA VM PASS | calculations=256 | fixture read-only API
+I (216) engine-link: ENGINE INJECTOR MATH PASS
+I (1496) engine-link: ENGINE SCHEDULER PASS | events=512 | max_late_ticks=6
+I (1496) engine-link: ENGINE CONSTRUCTION PASS | checks=4385 | no module startup or I/O
