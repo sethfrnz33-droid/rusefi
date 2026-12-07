@@ -26,3 +26,7 @@ The declarative header and host test were compiled with C++20, -Wall -Wextra -We
 Sources:
 - Espressif ESP32-S3-WROOM-1/WROOM-1U datasheet v1.8, pp. 11–12 (module pads, octal PSRAM restrictions): https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf
 - Infineon TLE8888-1QK datasheet rev. 1.2, pp. 7–8, 66, 197–198 (SPI, direct drive, enables and reset): https://www.infineon.com/assets/row/public/documents/10/49/infineon-infineon-tle8888qk-datasheet-en.pdf
+
+## R82 connector allocation
+
+See [ECU_PINOUT_R82.md](ECU_PINOUT_R82.md) and [ECU_PINOUT_R82.csv](ECU_PINOUT_R82.csv) for the proposed complete ECU interface. These supersede the R80/R81 scope for external terminals without changing the existing MCU GPIO mapping.
