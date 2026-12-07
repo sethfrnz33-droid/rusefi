@@ -1,0 +1,203 @@
+{
+  "revision": "R62",
+  "scope": "Actual final executable link attempts against ESP-IDF libraries, native Engine owner and existing R61 audit configuration (production and TunerStudio remain disabled). Original engine_controller.cpp is still absent. No new full compilation replay, no executable image or engine emulation.",
+  "application_sources": 421,
+  "compiled": 352,
+  "compile_failed_at_last_attempt": 38,
+  "local_missing_inputs": 31,
+  "repository_missing_lua_inputs": 0,
+  "registered_modules": 47,
+  "standalone_validated": 1,
+  "full_engine_integrated": 0,
+  "failures": [
+    {
+      "source": "console/binary/signature.cpp",
+      "first_blocker": "#include expects FILENAME"
+    },
+    {
+      "source": "console/binary_mlg_log/binary_mlg_logging.cpp",
+      "first_blocker": "updateTunerStudioState"
+    },
+    {
+      "source": "console/eficonsole.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "console/status_loop.cpp",
+      "first_blocker": "efiPrintfProto"
+    },
+    {
+      "source": "controllers/algo/engine_type_impl.cpp",
+      "first_blocker": "magic_enum.hpp"
+    },
+    {
+      "source": "controllers/can/can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller_misc.cpp",
+      "first_blocker": "incomplete tskTaskControlBlock"
+    },
+    {
+      "source": "controllers/lua/lua.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_class_adapters.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_heap.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_ext.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_registry.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_util.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/modules/ethernet_console/ethernet_console.cpp",
+      "first_blocker": "lwipthread.h"
+    },
+    {
+      "source": "development/hw_layer/poten.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "development/test/test.c",
+      "first_blocker": "rusefi/true_false.h"
+    },
+    {
+      "source": "development/test/testbmk.c",
+      "first_blocker": "rusefi/true_false.h"
+    },
+    {
+      "source": "hw_layer/drivers/adc/ads7128.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/can/can_hw.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "hw_layer/drivers/can/can_msg_tx.cpp",
+      "first_blocker": "MSG_TIMEOUT"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/drv8860.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/l9779.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/mc33810.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/mc33972.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle6240.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle8888.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle9104.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle9201.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/mmc_card.cpp",
+      "first_blocker": "NO_CACHE"
+    },
+    {
+      "source": "hw_layer/smart_gpio.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "main.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "rusefi.cpp",
+      "first_blocker": "memstreams.h"
+    },
+    {
+      "source": "util/datalogging.cpp",
+      "first_blocker": "chmtx.h"
+    },
+    {
+      "source": "util/loggingcentral.cpp",
+      "first_blocker": "loggingPostBuffer declaration"
+    },
+    {
+      "source": "util/os_util.cpp",
+      "first_blocker": "chVTSetI"
+    }
+  ],
+  "executable_link": {
+    "first_unresolved_symbols": 21,
+    "final_unresolved_symbols": 16,
+    "application_objects": 352,
+    "owner_objects": 1,
+    "native_diagnostic_objects": 1,
+    "returncode": 1,
+    "elf_exists": false,
+    "combined_sha256": "928f48a7d1cae1809a02e044939fc1b68b4a86f40f2e1ab3e5e3c0b46ca3f2e2",
+    "local_report_sha256": "c61d0e510a3b11eb07d0b1b063ab6af25adc92e9ff04fe5e51f871707077fbb3",
+    "unresolved": [
+      "PAL_MODE_OUTPUT_PUSHPULL",
+      "chTimeAddX(unsigned long, unsigned long)",
+      "chVTGetSystemTime()",
+      "chThdShouldTerminateX()",
+      "chThdSleepMicroseconds(unsigned long)",
+      "chThdSleepUntilWindowed(unsigned long, unsigned long)",
+      "getCurrentRemainingStack()",
+      "setHardwareSchedulerTimer(long long, long long)",
+      "chibios_rt::BaseStaticThread<1024>::setName(char const*)",
+      "chibios_rt::BaseStaticThread<1600>::setName(char const*)",
+      "chibios_rt::BaseStaticThread<400>::start(int)",
+      "chibios_rt::BaseStaticThread<400>::setName(char const*)",
+      "chibios_rt::BaseStaticThread<512>::setName(char const*)",
+      "chibios_rt::CounterSemaphore::wait()",
+      "chibios_rt::CounterSemaphore::CounterSemaphore(int)",
+      "vtable for EthernetConsoleModule"
+    ]
+  },
+  "resolved": [
+    "fan_control_s const* getLiveData<fan_control_s>(unsigned int)",
+    "fuel_pump_control_s const* getLiveData<fuel_pump_control_s>(unsigned int)",
+    "efiPrintf(char const*, ...)",
+    "priv::efiPrintfInternal(char const*, ...)",
+    "isLocked()"
+  ],
+  "local_dependency_transfer": "Still blocked; local DNS and public archive retrieval fail. All pinned application files verified in GitHub R61."
+}
