@@ -1,0 +1,45 @@
+{
+  "revision": "R79",
+  "parent": "8bfa0ede461bd1551a96cb10e793a0019fba35ae",
+  "scope": "Recovery tooling; no production firmware changes",
+  "archive_payload": {
+    "files": 13,
+    "bytes": 363899688,
+    "chunks": 1857,
+    "raw_chunk_bytes": 196608,
+    "max_text_bytes": 265594,
+    "local_full_restore": "PASS; per-chunk SHA-256 and per-file SHA-256 checks",
+    "remote_binary_payload": "NOT UPLOADED; GitHub connector does not accept local file paths and direct git network DNS failed. Do not claim assets are on GitHub."
+  },
+  "connector_probe": {
+    "blob_sha": "459ff1842c287f3d2e7ef2e7e8cb8313e085fcc4",
+    "text_bytes": 265594,
+    "exact_readback": true,
+    "scope": "Synthetic text created and fetched by connector, not a restored binary file in local container."
+  },
+  "replay": {
+    "mode": "load",
+    "application": 421,
+    "native": 7,
+    "marker": "TRIGGER TCP LOAD PASS",
+    "elf_sha256": "317834d1b5ce3e31cc83ac2f87f023df04567eb2c76ce489992f851bf8ca0619",
+    "image_sha256": "207599d74fc0617f55c1245598420fb377b62cf4ccd716e7fbae77ac5762f4e1",
+    "uart_sha256": "b6d98d93103ad359d46200f24d1949d8a2746d1bfc2cc4b996ca77c1e4388b22",
+    "scope": "Matches R78 exactly using existing restored build trees, not a clean-machine recovery."
+  },
+  "tools": {
+    "cmake": "3.31.6",
+    "ninja_system": "1.12.1",
+    "host_gcc": "14.2.0",
+    "python": "3.11.18",
+    "esptool": "4.8.1",
+    "esp_emu": "1.4.0",
+    "xtensa": "13.2.0_20240530",
+    "esp_idf": "5.3.1"
+  },
+  "local_overlay": {
+    "changed_or_added": 245,
+    "removed": 0
+  },
+  "historical_scripts": "22 local command scripts included in staged lab-replay-support.tar.gz with bootloader/configuration and UART evidence. Not yet uploaded. Generated build caches excluded."
+}

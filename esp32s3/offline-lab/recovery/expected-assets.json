@@ -1,0 +1,84 @@
+{
+  "format": 1,
+  "raw_chunk_bytes": 196608,
+  "files": [
+    {
+      "name": "01-ESP32-S3-BOOT.zip",
+      "bytes": 13184270,
+      "sha256": "1a29dac695df0e60cc379fdd53bb53a7eb605bbcf895824e8fa33c12a533967b",
+      "chunks": 68
+    },
+    {
+      "name": "02-rusefi-source.tar.gz",
+      "bytes": 54807379,
+      "sha256": "d92c8f178663a102e8582b5b94c71460f91cf86edbe2d6c9ebfd1ff2c0b44403",
+      "chunks": 279
+    },
+    {
+      "name": "03-esp-idf-source.tar.gz.part001",
+      "bytes": 100663296,
+      "sha256": "293ad077b0de4b2794999c2e4c29873c464af6d4c0b2ebfa4ee5fa867f1745cd",
+      "chunks": 512
+    },
+    {
+      "name": "03-esp-idf-source.tar.gz.part002",
+      "bytes": 18984866,
+      "sha256": "6bb253b6f59fcdaefe7786058f681ef51aa7e23c56241bae1e1ac56a86a44205",
+      "chunks": 97
+    },
+    {
+      "name": "cpython-3.11.18+20261201-x86_64-unknown-linux-gnu-install_only.tar.gz",
+      "bytes": 49285206,
+      "sha256": "5d3be3d499b5b68b95f06e310a1d79fddaad5012b0b657f292e649bda355b749",
+      "chunks": 251
+    },
+    {
+      "name": "lab-replay-support.tar.gz",
+      "bytes": 59146,
+      "sha256": "05c0dfdaed66f7f8060ecd70ed61179716b7bb37933e04c7351907106d54d9c1",
+      "chunks": 1
+    },
+    {
+      "name": "linux-python-dependencies.zip",
+      "bytes": 13334278,
+      "sha256": "dab415dec977b9bb0353a2b68f2485a4f5eb4d9013857d3d42e6e199ea22f62a",
+      "chunks": 68
+    },
+    {
+      "name": "overlay-info.json",
+      "bytes": 39181,
+      "sha256": "3d400ce40cf28f884489379751dd05efaf9713425ef32d3a1d9bf87b6183770e",
+      "chunks": 1
+    },
+    {
+      "name": "r78-working-overlay.tar.gz",
+      "bytes": 596815,
+      "sha256": "c6b7b44a3e0ede0546bbc3f33297dfffc323d354e4634dbc55c588b9f91aae70",
+      "chunks": 4
+    },
+    {
+      "name": "rusefi-dependencies.zip",
+      "bytes": 306768,
+      "sha256": "13a752cdfd9b9e949944eaea2741d6deff3479c48cdaae3457da9172eb06e5b0",
+      "chunks": 2
+    },
+    {
+      "name": "rusefi-overlay.zip",
+      "bytes": 565211,
+      "sha256": "dbe73faf368325ea1052599023e9be43b4a81e19a6163bf051de797ef08ffa93",
+      "chunks": 3
+    },
+    {
+      "name": "xtensa-esp-elf-13.2.0_20240530-x86_64-linux-gnu.tar.xz.part001",
+      "bytes": 100663296,
+      "sha256": "4b3fdd74c2367658fb1b11f8b9e80bed8f89808cf5c16cdc41d1eb1227a19e66",
+      "chunks": 512
+    },
+    {
+      "name": "xtensa-esp-elf-13.2.0_20240530-x86_64-linux-gnu.tar.xz.part002",
+      "bytes": 11409976,
+      "sha256": "323741a26c94dfb7c697d0fbd41edc75d20925e2f5efc25533376373bdbbb17a",
+      "chunks": 59
+    }
+  ]
+}

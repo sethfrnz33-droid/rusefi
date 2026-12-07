@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Rebuild/link/run R77-R78 offline owners; never flash a device."""
+import argparse, hashlib, json, pathlib, re, shlex, subprocess, sys
+P = pathlib.Path
+
+def sha(p):
+    with p.open('rb') as f: return hashlib.file_digest(f, 'sha256').hexdigest()
+
+def run(args, cwd, log):
+    with log.open('wb') as f:
+        rc = subprocess.run([str(x) for x in args], cwd=cwd, stdout=f, stderr=subprocess.STDOUT).returncode
+    if rc: raise RuntimeError(f'exit {rc}: {log}')
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    for key in ('root','build','sdk','emu','out'): p.add_argument('--'+key,type=P,required=True)
+    p.add_argument('--mode',choices=('tcp','sweep','trigger','load'),default='load')
+    p.add_argument('--jobs',type=int,default=8)
+    a=p.parse_args()
+    root,b,sdk,emu,out=(getattr(a,k).resolve() for k in ('root','build','sdk','emu','out'))
+    out.mkdir(parents=True,exist_ok=False)
+    gate=root/'esp32s3/runtime/engine_link_gate'
+    run(['ninja','-j',a.jobs,'rusefi_full_engine_objects'],b,out/'build.log')
+    run(['ninja','-j',a.jobs,'rusefi_esp32s3_runtime.elf','bootloader','partition_table'],sdk,out/'sdk.log')
+    assert (b/'config/sdkconfig.h').read_bytes()==(sdk/'config/sdkconfig.h').read_bytes(), 'SDK config mismatch'
+    manifest=set((root/'esp32s3/runtime/full-engine-sources.txt').read_text().splitlines())
+    rows=[]; names=set()
+    for r in json.loads((b/'compile_commands.json').read_text()):
+        cmd=shlex.split(r['command'])
+        if not any('rusefi_full_engine_objects.dir' in x for x in cmd): continue
+        src=P(r['file']).resolve(); obj=(P(r['directory'])/cmd[cmd.index('-o')+1]).resolve()
+        if src.is_relative_to(root/'firmware'): name=str(src.relative_to(root/'firmware'))
+        elif src.is_relative_to(root/'esp32s3/offline-lab/pinned-sources/lua'): name='ext/lua/'+src.name
+        else: raise RuntimeError(f'Unexpected source {src}')
+        assert name not in names and obj.is_file(),name
+        assert '-DEFI_TUNER_STUDIO=1' in cmd and '-DRUSEFI_NATIVE_TS_AUDIT=1' in cmd,name
+        names.add(name);rows.append((r,cmd,obj,name))
+    assert len(manifest)==421 and manifest<=names and len(rows)==428, 'Incomplete source manifest'
+    (out/'inventory.json').write_text(json.dumps([dict(source=n,object=str(o),sha256=sha(o)) for _,_,o,n in rows],indent=2)+'\n')
+    def fixture(name,source='controllers/engine_controller.cpp'):
+        r,cmd,_,_=next(x for x in rows if x[3]==source)
+        cmd=cmd.copy(); obj=out/(name+'.o');cmd[cmd.index('-o')+1]=str(obj);cmd[cmd.index(r['file'])]=str(gate/(name+'.cpp'))
+        run(cmd,r['directory'],out/(name+'.log'));return obj
+    socket='hw_layer/ports/esp32s3/native_ts_socket.cpp'
+    owners={'tcp':'r75_startup_owner','sweep':'r77_trigger_owner','trigger':'r78_running_trigger','load':'r78_trigger_load_owner'}
+    owner=fixture(owners[a.mode]); diag=fixture('native_diagnostics'); can=fixture('can_board_unavailable')
+    extras=[diag,can,fixture('r77_ts_loopback',socket)]
+    load=fixture('r78_trigger_tcp_load',socket) if a.mode=='load' else None
+    ld=rows[0][1][0].replace('g++','ld'); combined=out/'combined.o'
+    run([ld,'-r','-o',combined,*[x[2] for x in rows],*extras],b,out/'reloc.log')
+    raw=shlex.split(subprocess.check_output(['ninja','-t','commands','rusefi_esp32s3_runtime.elf'],cwd=sdk,text=True).splitlines()[-1])
+    assert raw[:2]==[':','&&'] and raw[-2:]==['&&',':'],'unexpected SDK linker command'
+    cmd=raw[2:-2];cmd.remove('esp-idf/main/libmain.a');i=cmd.index('-o');elf=out/'engine.elf';cmd[i+1]=str(elf)
+    cmd[i:i]=[str(owner)]+([str(load)] if load else [])+[str(combined)]
+    cmd=['-Wl,--Map='+str(out/'engine.map') if x.startswith('-Wl,--Map=') else x for x in cmd]
+    (out/'link-command.json').write_text(json.dumps(cmd,indent=2)+'\n');run(cmd,sdk,out/'link.log')
+    app=out/'engine.bin';merged=out/'merged.bin';esp=[sys.executable,'-m','esptool','--chip','esp32s3']
+    run(esp+['elf2image','--flash_mode','dio','--flash_size','16MB','-o',app,elf],out,out/'image.log')
+    run(esp+['merge_bin','--flash_mode','dio','--flash_size','16MB','-o',merged,'0x0',sdk/'bootloader/bootloader.bin','0x8000',sdk/'partition_table/partition-table.bin','0x10000',app],out,out/'merge.log')
+    markers={'tcp':'NATIVE TS TCP PASS','sweep':'TRIGGER SWEEP COMPLETE','trigger':'RUNNING TRIGGER PASS','load':'TRIGGER TCP LOAD PASS'}; marker=markers[a.mode]
+    with (out/'emu.log').open('wb') as uart,(out/'emu-host.log').open('wb') as host:
+        rc=subprocess.run([str(emu),'--chip','esp32s3','--firmware',str(merged),'--psram-size','8M','--net','user','--exit-on',marker],cwd=out,stdout=uart,stderr=host,timeout=120).returncode
+    uart=(out/'emu.log').read_text(errors='replace'); assert rc==0 and marker in uart and 'Guru Meditation Error' not in uart and 'abort() was called' not in uart,'emulator failed'
+    if a.mode=='sweep': assert re.search(r'TRIGGER SWEEP COMPLETE \| pass=102 fail=0 skip=2',uart),'trigger sweep failure'
+    if a.mode=='load': assert 'TELEMETRY PASS' in uart,'missing TCP regression'
+    result=dict(mode=a.mode,application=len(manifest),native=len(rows)-len(manifest),marker=marker,elf_sha256=sha(elf),image_sha256=sha(merged),uart_sha256=sha(out/'emu.log'),scope='Offline no-I/O fixture; not production')
+    (out/'result.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result,indent=2))
+
+if __name__=='__main__': main()
