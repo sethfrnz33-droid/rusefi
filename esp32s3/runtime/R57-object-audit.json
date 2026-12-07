@@ -1,0 +1,23 @@
+{
+  "revision": "R57",
+  "controller_sources": 216,
+  "last_complete_audit": "R56",
+  "object_compiled": 200,
+  "failed": 16,
+  "registered_modules": 47,
+  "standalone_validated": 1,
+  "full_engine_integrated": 0,
+  "scope": "Targeted native ISO-TP recompile, link and emulator execution; no full controller audit rerun. Test-only virtual transmit and listener adapters; no engine or physical CAN.",
+  "isotp_probe": {
+    "assertions": 14594,
+    "expected_flow_control_frames": 640,
+    "repeat_rounds": 128,
+    "emulator_exit": 0,
+    "watchdog_warning_observed": false,
+    "image_sha256": "0944c0ca777780fec4ad7a34ac15b7c89447771b24ca0beb7865887bdf1f5c0d",
+    "source_git_blob": "0f1850aa50494afb41115afa0b21e9260b0aae0f",
+    "fixture_git_blob": "4b82afb563682ac338c508393e3e15815a4193b8",
+    "scope": "Direct IsoTpRx receiver only; no CanStreamerState, ECU engine object, real CAN driver, timed producer flood, or hardware validation."
+  },
+  "remaining": "Pinned missing Lua, LuaAA, magic_enum and remaining ChibiOS / production TunerStudio platform dependencies. See R56-object-audit.json."
+}

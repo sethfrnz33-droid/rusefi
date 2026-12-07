@@ -438,129 +438,69 @@ can_msg_t CanStreamerState::streamReceiveTimeout(size_t *np, uint8_t *rxbuf, can
 
 int IsoTpRx::readTimeout(uint8_t *rxbuf, size_t *size, sysinterval_t timeout)
 {
-	//is fxbuf is too small?
+	if (!size) return -3;
+	const size_t capacity = *size;
+	*size = 0;
+	waitingForNumBytes = 0;
+	waitingForFrameIndex = 0;
+	bool started = false;
 	bool overflow = false;
-	bool isFirstFrame = true;
-	size_t availableAtBuffer = *size;
-	uint8_t *buf = rxbuf;
-
-	do {
+	while (true) {
 		CANRxFrame rxmsg;
-
-		// TODO: adjust timeout!
 		if (!rxFifoBuf.get(rxmsg, timeout)) {
-			// TODO: error codes
-			if (isFirstFrame) {
-				// this is not an error
-				//efiPrintf("IsoTp: rx timeout, nothing received");
-				*size = 0;
-				return 0;
-			}
-
-			efiPrintf("IsoTP: rx timeout, %d left to receive", waitingForNumBytes);
-			*size = rxbuf ? buf - rxbuf : 0;
-			return -1;
+			if (started) reset();
+			return started ? -1 : 0;
 		}
-
-		const size_t dlc = minI(rxmsg.DLC, sizeof(rxmsg.data8));
-		if (isoHeaderByteIndex >= dlc) {
-			*size = rxbuf ? buf - rxbuf : 0;
-			reset();
-			return -3;
+		auto fail = [&](int code) { reset(); return code; };
+		if (rxmsg.RTR || rxmsg.DLC > sizeof(rxmsg.data8) || isoHeaderByteIndex >= rxmsg.DLC)
+			return fail(-3);
+		const size_t payload = rxmsg.DLC - isoHeaderByteIndex - 1;
+		const uint8_t pci = rxmsg.data8[isoHeaderByteIndex];
+		const uint8_t frameType = pci >> 4;
+		const uint8_t* src = rxmsg.data8 + isoHeaderByteIndex + 1;
+		size_t count = 0;
+		if (frameType == ISO_TP_FRAME_FLOW_CONTROL) {
+			// A control frame cannot complete or contribute to a receive packet.
+			if (payload < 2) return fail(-3);
+			continue;
 		}
-		uint8_t frameType = (rxmsg.data8[isoHeaderByteIndex] >> 4) & 0xf;
-		if (engineConfiguration->verboseIsoTp) {
-			efiPrintf("receiveFrame frameType=%d", frameType);
-	#if EFI_PROD_CODE
-			printCANRxFrame(-1, rxmsg);
-	#endif // EFI_PROD_CODE
-		}
-		size_t numBytesAvailable;
-		uint8_t frameIdx;
-		const uint8_t *srcBuf;
 		switch (frameType) {
 		case ISO_TP_FRAME_SINGLE:
-			// TODO: check that this is first packet! see isFirstFrame
-			numBytesAvailable = minI(rxmsg.data8[isoHeaderByteIndex] & 0xf, dlc - 1 - isoHeaderByteIndex);
-			waitingForNumBytes = numBytesAvailable;
-			srcBuf = rxmsg.data8 + 1 + isoHeaderByteIndex;
+			count = pci & 0xf;
+			if (started || !count || count > payload) return fail(-3);
+			waitingForNumBytes = count;
 			break;
 		case ISO_TP_FRAME_FIRST:
-			// The first frame requires a two-byte header and a payload byte.
-			if (dlc - isoHeaderByteIndex < 3) {
-				*size = rxbuf ? buf - rxbuf : 0;
-				reset();
-				return -3;
-			}
-			waitingForNumBytes = ((rxmsg.data8[isoHeaderByteIndex] & 0xf) << 8) | rxmsg.data8[isoHeaderByteIndex + 1];
+			if (started || payload < 2) return fail(-3);
+			waitingForNumBytes = ((pci & 0xf) << 8) | *src++;
+			if (waitingForNumBytes <= int(7 - isoHeaderByteIndex)) return fail(-3);
+			count = payload - 1;
 			waitingForFrameIndex = 1;
-			numBytesAvailable = minI(waitingForNumBytes, dlc - 2 - isoHeaderByteIndex);
-			srcBuf = rxmsg.data8 + 2 + isoHeaderByteIndex;
-//			rxTransport->onTpFirstFrame(); // used to send flow control message
 			break;
 		case ISO_TP_FRAME_CONSECUTIVE:
-			frameIdx = rxmsg.data8[isoHeaderByteIndex] & 0xf;
-			if (waitingForNumBytes < 0) {
-				// Should not happen
-				return -4;
-			}
-			if (waitingForFrameIndex != frameIdx) {
-				// todo: that's an abnormal situation, and we probably should react?
-				// TODO: error codes
-				efiPrintf("received frame index %d is not what expected %d",
-					frameIdx, waitingForFrameIndex);
-				return -2;
-			}
-			numBytesAvailable = minI(waitingForNumBytes, dlc - 1 - isoHeaderByteIndex);
-			if (numBytesAvailable == 0) {
-				*size = rxbuf ? buf - rxbuf : 0;
-				reset();
-				return -3;
-			}
-			srcBuf = rxmsg.data8 + 1 + isoHeaderByteIndex;
+			if (!started || waitingForNumBytes <= 0 || (pci & 0xf) != waitingForFrameIndex)
+				return fail(-2);
+			if (!payload) return fail(-3);
+			count = std::min(payload, size_t(waitingForNumBytes));
 			waitingForFrameIndex = (waitingForFrameIndex + 1) & 0xf;
 			break;
-		case ISO_TP_FRAME_FLOW_CONTROL:
-			// Flow control carries no receive payload. Never enter the copy path.
-			continue;
 		default:
-			// bad frame type
-			// TODO: error codes
-			return -3;
+			return fail(-3);
 		}
-
-		if (isFirstFrame) {
-			if ((buf) && (waitingForNumBytes > (int)availableAtBuffer)) {
-				efiPrintf("receive buffer is not enough %d > %d", waitingForNumBytes, availableAtBuffer);
-			}
-			isFirstFrame = false;
+		started = true;
+		if (rxbuf) {
+			const size_t copied = std::min(capacity - *size, count);
+			memcpy(rxbuf + *size, src, copied);
+			*size += copied;
+			overflow |= copied != count;
 		}
-
-		if (buf != nullptr) {
-			int numBytesToCopy = minI(availableAtBuffer, numBytesAvailable);
-
-			memcpy(buf, srcBuf, numBytesToCopy);
-			buf += numBytesToCopy;
-			availableAtBuffer -= numBytesToCopy;
-
-			// if there are some more bytes left, receive and drop
-			if ((int)numBytesAvailable > numBytesToCopy) {
-				overflow = true;
-			}
+		waitingForNumBytes -= count;
+		if (frameType == ISO_TP_FRAME_FIRST) sendFlowControl(timeout);
+		if (waitingForNumBytes == 0) {
+			waitingForFrameIndex = 0;
+			return overflow ? 1 : 0;
 		}
-
-		// according to the specs, we need to acknowledge the received multi-frame start frame
-		if (frameType == ISO_TP_FRAME_FIRST) {
-			sendFlowControl(timeout);
-		}
-
-		waitingForNumBytes -= numBytesAvailable;
-	} while (waitingForNumBytes > 0);
-
-	// received size
-	*size = rxbuf ? buf - rxbuf : 0;
-
-	return overflow ? 1 : 0;
+	}
 }
 
 void IsoTpRx::resetRxVerbose() {
