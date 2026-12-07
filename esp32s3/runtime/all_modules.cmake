@@ -1,21 +1,43 @@
 # Complete upstream controller compile target. Deliberately separate from the
 # runnable foundation: never link incomplete modules into a flashable image.
 # Configure with -D RUSEFI_ALL_MODULES=ON; build target rusefi_all_modules.
-if(NOT RUSEFI_ALL_MODULES)
+if(NOT RUSEFI_ALL_MODULES AND NOT RUSEFI_FULL_ENGINE_SOURCE_SET)
     return()
 endif()
-file(GLOB_RECURSE ALL_CONTROLLER_SOURCES CONFIGURE_DEPENDS
-    "${F}/controllers/*.cpp" "${F}/controllers/*.cc" "${F}/controllers/*.c")
+if(RUSEFI_FULL_ENGINE_SOURCE_SET)
+    # One integration source set, including the original Engine owner, startup,
+    # all selected feature modules, console, Lua interpreter, and native drivers.
+    # Missing sources are a hard failure, not an excuse to shrink the build.
+    set(module_target rusefi_full_engine_objects)
+    file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/full-engine-sources.txt" full_source_paths)
+    set(ALL_CONTROLLER_SOURCES)
+    set(missing_sources)
+    foreach(source IN LISTS full_source_paths)
+        list(APPEND ALL_CONTROLLER_SOURCES "${F}/${source}")
+        if(NOT EXISTS "${F}/${source}")
+            list(APPEND missing_sources "${source}")
+        endif()
+    endforeach()
+    if(missing_sources)
+        list(LENGTH missing_sources missing_count)
+        list(JOIN missing_sources "\n  " missing_display)
+        message(FATAL_ERROR "Full engine source set missing ${missing_count} required inputs:\n  ${missing_display}\nRestore the pinned submodules; do not exclude these files.")
+    endif()
+else()
+    set(module_target rusefi_all_modules)
+    file(GLOB_RECURSE ALL_CONTROLLER_SOURCES CONFIGURE_DEPENDS
+        "${F}/controllers/*.cpp" "${F}/controllers/*.cc" "${F}/controllers/*.c")
+endif()
 list(SORT ALL_CONTROLLER_SOURCES)
-add_library(rusefi_all_modules OBJECT EXCLUDE_FROM_ALL ${ALL_CONTROLLER_SOURCES})
+add_library(${module_target} OBJECT EXCLUDE_FROM_ALL ${ALL_CONTROLLER_SOURCES})
 get_target_property(FOUNDATION_INCLUDES ${COMPONENT_LIB} INCLUDE_DIRECTORIES)
 get_target_property(FOUNDATION_DEFINES ${COMPONENT_LIB} COMPILE_DEFINITIONS)
 get_target_property(FOUNDATION_OPTIONS ${COMPONENT_LIB} COMPILE_OPTIONS)
-target_include_directories(rusefi_all_modules PRIVATE ${FOUNDATION_INCLUDES})
-target_compile_definitions(rusefi_all_modules PRIVATE ${FOUNDATION_DEFINES})
-target_compile_options(rusefi_all_modules PRIVATE ${FOUNDATION_OPTIONS})
-target_compile_features(rusefi_all_modules PRIVATE cxx_std_20)
-target_link_libraries(rusefi_all_modules PRIVATE idf::freertos idf::esp_timer idf::nvs_flash idf::esp_wifi idf::lwip idf::esp_driver_gpio idf::esp_driver_gptimer idf::driver idf::fatfs)
+target_include_directories(${module_target} PRIVATE ${FOUNDATION_INCLUDES})
+target_compile_definitions(${module_target} PRIVATE ${FOUNDATION_DEFINES})
+target_compile_options(${module_target} PRIVATE ${FOUNDATION_OPTIONS})
+target_compile_features(${module_target} PRIVATE cxx_std_20)
+target_link_libraries(${module_target} PRIVATE idf::freertos idf::esp_timer idf::nvs_flash idf::esp_wifi idf::lwip idf::esp_driver_gpio idf::esp_driver_gptimer idf::driver idf::fatfs)
 # Include original header directories, not alternate-board HAL implementations.
 foreach(subdir controllers util hw_layer init console ext_algo development libfirmware/util/include config/engines config)
     file(GLOB_RECURSE headers CONFIGURE_DEPENDS "${F}/${subdir}/*.h" "${F}/${subdir}/*.hpp")
@@ -27,14 +49,15 @@ foreach(subdir controllers util hw_layer init console ext_algo development libfi
     endforeach()
 endforeach()
 list(REMOVE_DUPLICATES extra_includes)
-target_include_directories(rusefi_all_modules PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${CMAKE_CURRENT_LIST_DIR}/pinned_headers" ${extra_includes}
+target_include_directories(${module_target} PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${CMAKE_CURRENT_LIST_DIR}/pinned_headers" ${extra_includes}
     "${F}/libfirmware/can" "${F}/config/boards"
     "${F}/ext/lua" "${F}/controllers/lua/luaaa" "${F}/ext/magic_enum/include/magic_enum" "${F}/hw_layer/ports/esp32s3" "${F}/live_data_generated")
-target_include_directories(rusefi_all_modules BEFORE PRIVATE "${CMAKE_CURRENT_LIST_DIR}/main/generated_proteus_f7")
-target_compile_options(rusefi_all_modules PRIVATE -include "${CMAKE_CURRENT_LIST_DIR}/engine_compile_pch.h" -fmax-errors=8)
+target_include_directories(${module_target} BEFORE PRIVATE "${CMAKE_CURRENT_LIST_DIR}/main/generated_proteus_f7")
+target_compile_options(${module_target} PRIVATE
+    "$<$<COMPILE_LANGUAGE:CXX>:-include${CMAKE_CURRENT_LIST_DIR}/engine_compile_pch.h>" -fmax-errors=8)
 # Enable optional registered modules together rather than omit blocked modules.
 # Runtime PROD/TS flags remain off; this is explicitly an object-only gate.
-target_compile_definitions(rusefi_all_modules PRIVATE
+target_compile_definitions(${module_target} PRIVATE
     RUSEFI_ALL_MODULE_COMPILE_ONLY=1 RUSEFI_ESP32S3_NATIVE_CAN_QUEUE=1 EFI_TOOTH_LOGGER_STATICBUFFER_COUNT=4
     EFI_ENGINE_CONTROL=1 EFI_SHAFT_POSITION_INPUT=1 EFI_SIGNAL_EXECUTOR_ONE_TIMER=1
     EFI_IDLE_CONTROL=1 EFI_HPFP=1 EFI_ALTERNATOR_CONTROL=1 EFI_HD_ACR=1
@@ -44,8 +67,18 @@ target_compile_definitions(rusefi_all_modules PRIVATE
     EFI_LUA=1 EFI_CAN_SUPPORT=1 EFI_TCU=1 EFI_ELECTRONIC_THROTTLE_BODY=1
     EFI_ANTILAG_SYSTEM=1 EFI_AUX_VALVES=1 ROTATIONAL_IDLE_CONTROLLER=1 EFI_FILE_LOGGING=1)
 list(LENGTH ALL_CONTROLLER_SOURCES source_count)
-message(STATUS "All-module compile target: ${source_count} upstream controller sources; no exclusions; no firmware linkage")
+message(STATUS "${module_target}: ${source_count} required sources; object audit only")
 
 # Exercise the actual ISO-TP CAN implementation, not its empty guarded object.
 # This is still an object-only gate, not a physical CAN driver.
 set_property(SOURCE "${F}/controllers/can/isotp/isotp.cpp" APPEND PROPERTY COMPILE_DEFINITIONS HAL_USE_CAN=1)
+
+if(RUSEFI_FULL_ENGINE_SOURCE_SET)
+    target_include_directories(${module_target} PRIVATE
+        "${F}/libfirmware/pt2001/include" "${F}/libfirmware/pt2001/project/rusefi/sample_code"
+        "${F}/libfirmware/sent/include")
+    add_custom_target(rusefi_full_engine_relocatable
+        COMMAND "${CMAKE_LINKER}" -r -o "${CMAKE_BINARY_DIR}/full-engine-relocatable.o" "$<TARGET_OBJECTS:${module_target}>"
+        DEPENDS ${module_target}
+        COMMAND_EXPAND_LISTS VERBATIM)
+endif()

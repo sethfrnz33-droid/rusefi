@@ -1,0 +1,251 @@
+{
+  "revision": "R60",
+  "scope": "Expanded application source registration from upstream common.mk, common_libfirmware.mk, console/binary/tunerstudio.mk and controllers/modules/modules.mk, selecting full Lua lookup, default board customization, Xtensa and existing ESP32-S3 drivers. No alternate board startup, ChibiOS kernel, vendor SDK or bootloader counted as application sources. Source-list generation corrected six stale relative paths and generated-enum/wideband variable names. Includes original startup pending native adaptation. Audit-only flags as R58; production and TunerStudio disabled. Exact committed CMake target not executed; 31 required interpreter files are absent.",
+  "source_manifest": {
+    "path": "full-engine-sources.txt",
+    "git_blob": "62465b1ab732624ee0c1b516f2697e09e08303ef",
+    "sha256": "05befe82c0772aa1b73fb7c7bf5eeb9da3a21674a30b2132b2319ecf55ebf161",
+    "upstream_application_sources": 418,
+    "native_port_sources": 3,
+    "selected": 421,
+    "alternate_lua_implementations": [
+      "controllers/lua/generated/value_lookup_generated.cpp",
+      "controllers/lua/value_lookup_stubs.cpp"
+    ],
+    "controller_compile_audit_count": 216,
+    "controller_selected": 214
+  },
+  "compiled": 348,
+  "compile_failed": 42,
+  "missing_sources": [
+    "ext/lua/lapi.c",
+    "ext/lua/lauxlib.c",
+    "ext/lua/lbaselib.c",
+    "ext/lua/lcode.c",
+    "ext/lua/lcorolib.c",
+    "ext/lua/lctype.c",
+    "ext/lua/ldblib.c",
+    "ext/lua/ldebug.c",
+    "ext/lua/ldo.c",
+    "ext/lua/ldump.c",
+    "ext/lua/lfunc.c",
+    "ext/lua/lgc.c",
+    "ext/lua/linit.c",
+    "ext/lua/liolib.c",
+    "ext/lua/llex.c",
+    "ext/lua/lmathlib.c",
+    "ext/lua/lmem.c",
+    "ext/lua/loadlib.c",
+    "ext/lua/lobject.c",
+    "ext/lua/lopcodes.c",
+    "ext/lua/lparser.c",
+    "ext/lua/lstate.c",
+    "ext/lua/lstring.c",
+    "ext/lua/lstrlib.c",
+    "ext/lua/ltable.c",
+    "ext/lua/ltablib.c",
+    "ext/lua/ltm.c",
+    "ext/lua/lundump.c",
+    "ext/lua/lutf8lib.c",
+    "ext/lua/lvm.c",
+    "ext/lua/lzio.c"
+  ],
+  "attempted": 390,
+  "controller_objects": 201,
+  "support_objects": 147,
+  "controller_compile_audit": {
+    "revision": "R58",
+    "compiled": 203,
+    "total": 216
+  },
+  "registered_modules": 47,
+  "standalone_validated": 1,
+  "full_engine_integrated": 0,
+  "failures": [
+    {
+      "source": "console/binary/signature.cpp",
+      "first_blocker": "#include expects FILENAME"
+    },
+    {
+      "source": "console/binary_mlg_log/binary_mlg_logging.cpp",
+      "first_blocker": "updateTunerStudioState"
+    },
+    {
+      "source": "console/eficonsole.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "console/status_loop.cpp",
+      "first_blocker": "efiPrintfProto"
+    },
+    {
+      "source": "controllers/algo/engine_type_impl.cpp",
+      "first_blocker": "magic_enum.hpp"
+    },
+    {
+      "source": "controllers/can/can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller_misc.cpp",
+      "first_blocker": "incomplete tskTaskControlBlock"
+    },
+    {
+      "source": "controllers/lua/lua.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_class_adapters.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_heap.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_ext.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_registry.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_util.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/modules/ethernet_console/ethernet_console.cpp",
+      "first_blocker": "lwipthread.h"
+    },
+    {
+      "source": "development/hw_layer/poten.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "development/perf_trace.cpp",
+      "first_blocker": "ENABLE_PERF_TRACE must be defined"
+    },
+    {
+      "source": "development/test/test.c",
+      "first_blocker": "rusefi/true_false.h"
+    },
+    {
+      "source": "development/test/testbmk.c",
+      "first_blocker": "rusefi/true_false.h"
+    },
+    {
+      "source": "hw_layer/drivers/adc/ads7128.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/can/can_hw.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "hw_layer/drivers/can/can_msg_tx.cpp",
+      "first_blocker": "MSG_TIMEOUT"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/drv8860.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/l9779.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/mc33810.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/mc33972.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle6240.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle8888.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle9104.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle9201.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/mmc_card.cpp",
+      "first_blocker": "NO_CACHE"
+    },
+    {
+      "source": "hw_layer/smart_gpio.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "init/sensor/init_sensors.cpp",
+      "first_blocker": "ambiguous atoff"
+    },
+    {
+      "source": "libfirmware/pt2001/src/pt2001.cpp",
+      "first_blocker": "rusefi/pt2001.h"
+    },
+    {
+      "source": "libfirmware/sent/src/sent_decoder.cpp",
+      "first_blocker": "sent_decoder.h"
+    },
+    {
+      "source": "main.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "rusefi.cpp",
+      "first_blocker": "memstreams.h"
+    },
+    {
+      "source": "util/datalogging.cpp",
+      "first_blocker": "chmtx.h"
+    },
+    {
+      "source": "util/loggingcentral.cpp",
+      "first_blocker": "loggingPostBuffer declaration"
+    },
+    {
+      "source": "util/os_util.cpp",
+      "first_blocker": "chVTSetI"
+    }
+  ],
+  "engine_status": {
+    "original_engine_cpp": "compiled",
+    "original_engine_controller_cpp": "blocked by missing lua.h",
+    "original_main_cpp": "blocked by mpu_util.h",
+    "original_rusefi_cpp": "blocked by memstreams.h",
+    "executed": false
+  },
+  "relocatable_link": {
+    "objects": 348,
+    "returncode": 0,
+    "bytes": 96090444,
+    "sha256": "5f45be86db97057c42d5e43793a5ae4892ff54491138249a91d3b55dbbc0e8b2",
+    "unresolved_strong": 138,
+    "unresolved_weak": 1,
+    "scope": "Actual Xtensa ld -r of available source objects only; not bootable; no undefined symbol suppression. Original Engine owner missing."
+  },
+  "test_details": "Reused R58 controller objects. Compiled all 169 present selected non-controller C++ sources with native SDK audit configuration: 142 success, 27 failure. Four present selected C sources: two compiled, two failed. All three native port C++ files compiled. No new emulator run."
+}
