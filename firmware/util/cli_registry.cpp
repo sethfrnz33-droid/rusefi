@@ -80,6 +80,7 @@ static int getParameterCount(action_type_e parameterType) {
 		return 0;
 	case ONE_PARAMETER:
 	case FLOAT_PARAMETER:
+	case FLOAT_PARAMETER_NAN_ALLOWED:
 	case STRING_PARAMETER:
 		return 1;
 	case FLOAT_FLOAT_PARAMETER:
@@ -234,8 +235,8 @@ int handleActionWithParameter(const TokenCallback *current, char *argv[], int ar
 	{
 		int value[2];
 		for (int i = 0; i < 2; i++) {
-			value[i] = atoi(argv[i]);
-			if (absI(value[i]) == ATOI_ERROR_CODE) {
+			value[i] = rusefi::stringutil::safe_atoi<rusefi::stringutil::tests::SafeAtoiErrorMode::Prod, rusefi::stringutil::SafeAtoiTrailingCharCheckMode::allowOnlyNull>(argv[i]);
+			if (value[i] == ATOI_ERROR_CODE) {
 				#if EFI_PROD_CODE || EFI_SIMULATOR
 					efiPrintf("not an integer [%s]", argv[0]);
 				#endif
@@ -248,7 +249,7 @@ int handleActionWithParameter(const TokenCallback *current, char *argv[], int ar
 	}
 	case FLOAT_PARAMETER_NAN_ALLOWED:
 	{
-		float value = atoff(argv[0]);
+		float value = rusefi::stringutil::atoff(argv[0]);
 		VoidFloat callbackF = (VoidFloat) current->callback;
 		(*callbackF)(value);
 		return 0;
@@ -256,7 +257,7 @@ int handleActionWithParameter(const TokenCallback *current, char *argv[], int ar
 
 	case FLOAT_PARAMETER:
 	{
-		float value = atoff(argv[0]);
+		float value = rusefi::stringutil::atoff(argv[0]);
 		if (std::isnan(value)) {
 			efiPrintf("invalid float [%s]", argv[0]);
 			return -1;
@@ -270,7 +271,7 @@ int handleActionWithParameter(const TokenCallback *current, char *argv[], int ar
 	{
 		float value[2];
 		for (int i = 0; i < 2; i++) {
-			value[i] = atoff(argv[i]);
+			value[i] = rusefi::stringutil::atoff(argv[i]);
 			if (std::isnan(value[i])) {
 				efiPrintf("invalid float [%s]", argv[i]);
 				return -1;
@@ -284,7 +285,7 @@ int handleActionWithParameter(const TokenCallback *current, char *argv[], int ar
 	{
 		float value[3];
 		for (int i = 0; i < 3; i++) {
-			value[i] = atoff(argv[i]);
+			value[i] = rusefi::stringutil::atoff(argv[i]);
 			if (std::isnan(value[i])) {
 				efiPrintf("invalid float [%s]", argv[i]);
 				return -1;
@@ -298,7 +299,7 @@ int handleActionWithParameter(const TokenCallback *current, char *argv[], int ar
 	{
 		float value[4];
 		for (int i = 0; i < 4; i++) {
-			value[i] = atoff(argv[i]);
+			value[i] = rusefi::stringutil::atoff(argv[i]);
 			if (std::isnan(value[i])) {
 				efiPrintf("invalid float [%s]", argv[i]);
 				return -1;
@@ -310,14 +311,14 @@ int handleActionWithParameter(const TokenCallback *current, char *argv[], int ar
 	}
 	case INT_FLOAT_PARAMETER:
 	{
-		int value1 = atoi(argv[0]);
-		if (absI(value1) == ATOI_ERROR_CODE) {
+		int value1 = rusefi::stringutil::safe_atoi<rusefi::stringutil::tests::SafeAtoiErrorMode::Prod, rusefi::stringutil::SafeAtoiTrailingCharCheckMode::allowOnlyNull>(argv[0]);
+		if (value1 == ATOI_ERROR_CODE) {
 			#if EFI_PROD_CODE || EFI_SIMULATOR
 				efiPrintf("not an integer [%s]", argv[0]);
 			#endif
 			return -1;
 		}
-		float value2 = atoff(argv[1]);
+		float value2 = rusefi::stringutil::atoff(argv[1]);
 		if (std::isnan(value2)) {
 			efiPrintf("invalid float [%s]", argv[1]);
 			return -1;
@@ -328,8 +329,8 @@ int handleActionWithParameter(const TokenCallback *current, char *argv[], int ar
 	}
 	case ONE_PARAMETER:
 	{
-		int value = atoi(argv[0]);
-		if (absI(value) == ATOI_ERROR_CODE) {
+		int value = rusefi::stringutil::safe_atoi<rusefi::stringutil::tests::SafeAtoiErrorMode::Prod, rusefi::stringutil::SafeAtoiTrailingCharCheckMode::allowOnlyNull>(argv[0]);
+		if (value == ATOI_ERROR_CODE) {
 			#if EFI_PROD_CODE || EFI_SIMULATOR
 				efiPrintf("not an integer [%s]", argv[0]);
 			#endif

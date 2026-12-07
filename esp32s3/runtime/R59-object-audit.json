@@ -1,0 +1,156 @@
+{
+  "revision": "R59",
+  "scope": "Targeted support-source compilation with native Xtensa and the R58 audit PCH; original C tinymt32 compiled separately. Reused verified R58 controller objects, not a fresh full-controller replay. Production and TunerStudio disabled; no final executable engine link.",
+  "controller_sources": 216,
+  "last_complete_controller_audit": "R58",
+  "object_compiled": 203,
+  "failed": 13,
+  "registered_modules": 47,
+  "standalone_validated": 1,
+  "full_engine_integrated": 0,
+  "failures": [
+    {
+      "source": "controllers/algo/engine_type_impl.cpp",
+      "first_blocker": "magic_enum.hpp: missing pinned submodule"
+    },
+    {
+      "source": "controllers/can/can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller_misc.cpp",
+      "first_blocker": "incomplete FreeRTOS task control block"
+    },
+    {
+      "source": "controllers/lua/lua.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_class_adapters.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_heap.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_ext.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_registry.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_util.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/modules/ethernet_console/ethernet_console.cpp",
+      "first_blocker": "lwipthread.h"
+    }
+  ],
+  "missing_submodules": [
+    {
+      "path": "firmware/ext/lua",
+      "url": "https://github.com/rusefi/lua",
+      "commit": "037aa8bd0741c66ef886f12170987a94aaeaa602"
+    },
+    {
+      "path": "firmware/controllers/lua/luaaa",
+      "url": "https://github.com/rusefi/luaaa",
+      "commit": "29def3243f6a6c13bdfaf248a9ee52f2e4b72364"
+    },
+    {
+      "path": "firmware/controllers/can/wideband_firmware",
+      "url": "https://github.com/rusefi/wideband",
+      "commit": "f96da648d6308b5e80f386ff64111c0bd61ce457"
+    },
+    {
+      "path": "firmware/ext/magic_enum",
+      "url": "https://github.com/Neargye/magic_enum",
+      "commit": "7d87efb4a3dddbbe8caa9ca14eff05ede1102ab8"
+    }
+  ],
+  "added_support_sources": [
+    "util/efitime.cpp",
+    "config/engines/custom_engine.cpp",
+    "init/sensor/init_vehicle_speed_sensor.cpp",
+    "hw_layer/stepper.cpp",
+    "hw_layer/stepper_dual_hbridge.cpp",
+    "hw_layer/drivers/can/auto_generated_can_category.cpp",
+    "util/tinymt32.c",
+    "util/cli_registry.cpp"
+  ],
+  "support_sources": [
+    "util/math/interpolation.cpp",
+    "util/math/error_accumulator.cpp",
+    "util/math/efi_pid.cpp",
+    "util/math/biquad.cpp",
+    "util/containers/local_version_holder.cpp",
+    "util/efilib.cpp",
+    "libfirmware/util/src/timer.cpp",
+    "libfirmware/util/src/efistring.cpp",
+    "libfirmware/util/src/efistringutil.cpp",
+    "libfirmware/util/src/crc.cpp",
+    "libfirmware/util/src/rusefi_math.cpp",
+    "util/efitime.cpp",
+    "config/engines/custom_engine.cpp",
+    "init/sensor/init_vehicle_speed_sensor.cpp",
+    "hw_layer/stepper.cpp",
+    "hw_layer/stepper_dual_hbridge.cpp",
+    "hw_layer/drivers/can/auto_generated_can_category.cpp",
+    "util/tinymt32.c",
+    "util/cli_registry.cpp"
+  ],
+  "remaining_support_failures": [
+    {
+      "source": "hw_layer/drivers/can/can_msg_tx.cpp",
+      "blocker": "MSG_TIMEOUT, mutex_t, native queue and locking contracts"
+    },
+    {
+      "source": "util/loggingcentral.cpp",
+      "blocker": "LogBufferBase declarations and full logging integration"
+    },
+    {
+      "source": "util/os_util.cpp",
+      "blocker": "chVTSetI and native virtual timers"
+    }
+  ],
+  "relocatable_link": {
+    "selected_controller_objects": 201,
+    "support_objects": 19,
+    "total_objects": 220,
+    "returncode": 0,
+    "combined_bytes": 66045512,
+    "combined_sha256": "a9f4c7431ff7c5cdfeffec7db89eca1ea785fe75d489e37fa33fef8238f871d8",
+    "unresolved_strong": 132,
+    "previous_unresolved_strong": 139,
+    "unresolved_weak": 1,
+    "report_sha256": "8ca0111299d4a4070b7609fe3c3f13aa87a802efac6556de29ecdf0194e6c879",
+    "scope": "Actual ld -r; not bootable. Intermediate support-only link had 127 unresolved strong references; adding real CLI introduces further unresolved logging/registration diagnostics."
+  },
+  "cli_probe": {
+    "assertions": 3459,
+    "fixture_callbacks": 1152,
+    "rounds": 128,
+    "emulator_exit": 0,
+    "watchdog_warning_observed": false,
+    "image_sha256": "4794b5003ffcabdb5a22b18f433179c34ddf523ab3894d25edbe2111aee020c9",
+    "source_blob": "5c05cf9f649a90f55d852ff66816c40b7ff9f1bd",
+    "fixture_blob": "a7bb7ac25ce0e3a52f0d2fcc424a06e3805f6979",
+    "scope": "Actual upstream CLI registry and string/math functions, test-only harmless callbacks and diagnostic capture; no engine commands or network console. Float-parser behavior beyond tested positive decimals, positive integers and NaN not verified."
+  }
+}
