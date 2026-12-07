@@ -1,0 +1,79 @@
+{
+  "revision": "R72",
+  "parent": "0309457dd229a234230bf40bd6029181a3f05a9b",
+  "scope": "Incremental full source object audit; EFI_PROD_CODE=0 and EFI_TUNER_STUDIO=0; no production startup or hardware execution.",
+  "application_sources": 421,
+  "compiled": 409,
+  "compile_failed": 12,
+  "native_support_compiled": 5,
+  "native_support_total": 5,
+  "previous": {
+    "revision": "R71",
+    "compiled": 407,
+    "total": 421
+  },
+  "failed_objects_present": 0,
+  "recovered": [
+    "main.cpp",
+    "rusefi.cpp"
+  ],
+  "failures": [
+    "controllers/modules/ethernet_console/ethernet_console.cpp",
+    "hw_layer/drivers/adc/ads7128.cpp",
+    "hw_layer/drivers/can/can_hw.cpp",
+    "hw_layer/drivers/gpio/drv8860.cpp",
+    "hw_layer/drivers/gpio/l9779.cpp",
+    "hw_layer/drivers/gpio/mc33810.cpp",
+    "hw_layer/drivers/gpio/mc33972.cpp",
+    "hw_layer/drivers/gpio/tle6240.cpp",
+    "hw_layer/drivers/gpio/tle8888.cpp",
+    "hw_layer/drivers/gpio/tle9104.cpp",
+    "hw_layer/drivers/gpio/tle9201.cpp",
+    "hw_layer/smart_gpio.cpp"
+  ],
+  "build": {
+    "returncode": 1,
+    "failed_ninja_outputs": 12,
+    "log_sha256": "3cc0f854a9f588877086f1a4aab3bf907ee86860fac80534276fa6667b7de723",
+    "compile_database_sha256": "f43055b0f4049253bfdfff0309d884f501b9807c9b99d755012fdfddd90d7c69",
+    "inventory_sha256": "cde3474f1ff96d28edfed03d9e016ae0004db77aa29bcfe3593dbd5a5d3cfd0c",
+    "manifest_reconciled": true,
+    "pinned_lua_mapped_to_manifest": true
+  },
+  "exact_tested_blobs": {
+    "firmware/main.cpp": "d1098adca4f6f6b9abc52c215d0365f04729e2ec",
+    "firmware/rusefi.h": "4213b4df6b61fba3e2363808d92b5c2776628f78",
+    "firmware/rusefi.cpp": "7a0409e0b80434e297763aa9435d4bfdb9265738"
+  },
+  "targeted": {
+    "main": {
+      "returncode": 0,
+      "sha256": "009a9440796694cb477bfd450fecfdb6a9b65d394fa186202434ea341962507d"
+    },
+    "rusefi": {
+      "returncode": 0,
+      "sha256": "f60e2fbd816c0409b2b97cd1ca3008d595e81714d6324da0925ec8cb0d9f4adb"
+    },
+    "compiler_log_sha256": "1c171f13e94baac0ddc90e95b8d80d250b92d106b61dc62d3b66035ba4875dc1"
+  },
+  "combined_object": {
+    "inputs": 415,
+    "application_objects": 409,
+    "native_support_objects": 5,
+    "diagnostic_fixture_objects": 1,
+    "sha256": "748da5da5a77394fc260c0e8833c71f6bd4812dce75a3f5c9ca77565e0494384",
+    "readelf": "REL, Tensilica Xtensa Processor, 34232 section headers",
+    "nm": "Defines runNativeRusEfiStartup(), runRusEfi(), runMainLoop()",
+    "limitation": "Combined object independently inspected after outer invocation timed out during subsequent startup-only closure scan; closure result not validated."
+  },
+  "startup_dependencies": {
+    "explicit_required_unimplemented_services": [
+      "baseMCUInit()",
+      "setup_custom_board_overrides()",
+      "nativeLogCommandReboot()",
+      "rebootNow()"
+    ],
+    "notes": "Direct undefined references in startup objects; not a complete final-link inventory. Native board setup must be real, and the first-fault-wins reboot record must be implemented. No app_main wiring. Original startup still includes configuration validation. Native cross-task longjmp recovery explicitly aborts instead of pretending ChibiOS unwind is available. Native delayed reboot code is compile-tested only, not tested for concurrent requests or task/board behavior."
+  },
+  "limitations": "No final ELF or emulator execution. No physical pin mapping or actuator testing. Offline SDK Python dependency preflight bypass remains documented. Native startup is not production-ready."
+}

@@ -126,15 +126,28 @@
 
 #include "rfi_perftest.h"
 #include "rusefi.h"
+#if !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
 #include "memstreams.h"
+#endif
 
 #include "eficonsole.h"
 #include "status_loop.h"
 #include "custom_engine.h"
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+#include "esp_timer.h"
+#include "esp_err.h"
+#include "engine_controller.h"
+#include "loggingcentral.h"
+// Must preserve the port's first-fault-wins reboot record; no no-op fallback.
+void nativeLogCommandReboot();
+#else
 #include "mpu_util.h"
+#endif
 #include "tunerstudio.h"
 #include "mmc_card.h"
+#if !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) || HAL_USE_USB_MSD
 #include "mass_storage_init.h"
+#endif
 #include "trigger_emulator_algo.h"
 #include "rusefi_lua.h"
 
@@ -147,40 +160,79 @@
 
 bool main_loop_started = false;
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+static esp_timer_handle_t resetTimer;
+#else
 static char panicMessage[200];
-
 static virtual_timer_t resetTimer;
+#endif
 
 /**
  * Some configuration changes require full firmware reset.
  * Once day we will write graceful shutdown, but that would be one day.
  */
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+static void rebootTimerCallback(void*) {
+#else
 static void rebootTimerCallback(virtual_timer_t*, void*) {
+#endif
 	// Stamp at fire time rather than when scheduled: if a real crash happens during the
 	// 3s window its fault cookie is written first and wins, instead of being hidden as a
 	// deliberate reboot (issue #9931).
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	nativeLogCommandReboot();
+#else
 	logDeliberateReboot(RebootReason::Command);
+#endif
 	rebootNow();
 }
 
 void scheduleReboot() {
 	efiPrintf("Rebooting in 3 seconds...");
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	// SDK task-dispatched timer: never block or reboot from a timer ISR.
+	// Restart an existing request, preserving the original three-second delay.
+	if (!resetTimer || xPortInIsrContext() || rusefi_esp32s3::locked()) std::abort();
+	auto result = esp_timer_start_once(resetTimer, 3000000);
+	if (result == ESP_ERR_INVALID_STATE) result = esp_timer_restart(resetTimer, 3000000);
+	ESP_ERROR_CHECK(result);
+#else
 	chibios_rt::CriticalSectionLocker csl;
 	chVTSetI(&resetTimer, TIME_MS2I(3000), rebootTimerCallback, NULL);
+#endif
 }
 
+#if !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
 static jmp_buf jmpEnv;
+#endif
 void onAssertionFailure() {
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	// A ChibiOS unwind target is not valid on an arbitrary FreeRTOS task.
+	// Refuse this unsupported recovery path in the offline audit.
+	std::abort();
+#else
 	// There's been an assertion failure: instead of hanging, jump back to where we check
 	// if (setjmp(jmpEnv)) (see below for more complete explanation)
 	longjmp(jmpEnv, 1);
+#endif
 }
 
 void initEfiWithConfig();
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+[[noreturn]] void runMainLoop();
+#else
 __NO_RETURN void runMainLoop();
+#endif
 
 void runRusEfi() {
 	engine->setConfig();
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	esp_timer_create_args_t resetArgs{};
+	resetArgs.callback = rebootTimerCallback;
+	resetArgs.dispatch_method = ESP_TIMER_TASK;
+	resetArgs.name = "rus_reboot";
+	ESP_ERROR_CHECK(esp_timer_create(&resetArgs, &resetTimer));
+#endif
 
 #if EFI_TEXT_LOGGING
 	// Initialize logging system early - we can't log until this is called
@@ -276,6 +328,7 @@ void runRusEfi() {
 }
 
 void initEfiWithConfig() {
+#if !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
 	// If some config operation caused an OS assertion failure, return immediately
 	// This sets the "unwind point" that we can jump back to later with longjmp if we have
 	// an assertion failure. If that happens, setjmp() will return non-zero, so we will
@@ -283,6 +336,7 @@ void initEfiWithConfig() {
 	if (setjmp(jmpEnv)) {
 		return;
 	}
+#endif
 
 	commonEarlyInit();
 
@@ -336,6 +390,7 @@ void runMainLoop() {
 
  *
  */
+#if !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
 void chDbgStackOverflowPanic(thread_t *otp) {
 	(void)otp;
 	strcpy(panicMessage, "stack overflow: ");
@@ -346,3 +401,5 @@ void chDbgStackOverflowPanic(thread_t *otp) {
 #endif
 	chDbgPanic3(panicMessage, __FILE__, __LINE__);
 }
+
+#endif // ChibiOS stack-overflow hook; ESP-IDF owns native panic handling

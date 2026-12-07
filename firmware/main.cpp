@@ -12,7 +12,15 @@
 #include "pch.h"
 
 #include "rusefi.h"
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+#include "port_microsecond_timer.h"
+#include "scheduler_clock.h"
+// These remain required board services, not successful no-op implementations.
+void baseMCUInit();
+void constructNativeEngine();
+#else
 #include "mpu_util.h"
+#endif
 
 #include "fw_configuration.h"
 #include "board_overrides.h"
@@ -29,7 +37,14 @@ std::optional<setup_custom_board_overrides_type> custom_board_preHalInit;
 
 RUSEFI_STACK_FOREIGN_ROOT(idle, "__idle_thread", PORT_IDLE_THREAD_STACK_SIZE);
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+// Separate from app_main: the offline harness must explicitly own the core-1 task.
+// Do not link this entrypoint into the existing no-I/O construction fixture.
+[[noreturn]] void runNativeRusEfiStartup() {
+	if (xPortGetCoreID() != 1 || xPortInIsrContext()) std::abort();
+#else
 int main(void) {
+#endif
 #if defined(HW_HELLEN) && !defined(HELLEN_BOARD_MM64)
 	// Shared defaults first, so firmware and board callbacks can replace them.
 	setupHellenBoardOverrides();
@@ -43,16 +58,24 @@ int main(void) {
 	/*
 	 * ChibiOS/RT initialization
 	 */
+#if !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
 	halInit();
 	chSysInit();
+#endif
 
 	/**
 	 * most basic MCU initialization - no configuration access, no external hardware access
 	 */
 	baseMCUInit();
-
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	portInitMicrosecondTimer();
+	if (!esp32s3SchedulerClockReady()) std::abort();
+	constructNativeEngine();
+#endif
 	runRusEfi();
+#if !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
 	return 0;
+#endif
 }
 
 RUSEFI_STACK_PROCESS_ROOT();
