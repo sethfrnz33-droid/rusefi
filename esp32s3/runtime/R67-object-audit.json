@@ -1,0 +1,77 @@
+{
+  "revision": "R67",
+  "scope": "Real original can_msg_tx.cpp and generated category source compiled against ESP-IDF 5.3.1, native FreeRTOS synchronization, probe-only minimal engine/unused-thread declarations and explicit virtual CAN transport. No physical CAN, ECU, production TS or full Engine startup. The full current branch source overlay is not yet synchronized into the rebuilt offline lab after the R66 reset. Reused the verified R66 SDK project compilation/link commands, not previous full-application objects.",
+  "application_sources": 421,
+  "last_verified_full_application_audit": "R65",
+  "compiled": 396,
+  "compile_failed_at_last_attempt": 25,
+  "local_missing_dependency_inputs": 0,
+  "registered_modules": 47,
+  "full_engine_integrated": 0,
+  "full_application_replayed": false,
+  "last_verified_full_link_errors": 12,
+  "previous_probed_link_symbols": [
+    "chVTObjectInit(virtual_timer_t*)",
+    "chVTSetAny(virtual_timer_t*, unsigned long, void (*)(void*, void*), void*)",
+    "getSecondsSinceChannelsRequest()"
+  ],
+  "additional_probed_link_symbols": [
+    "CanTxMessage::setDlc(unsigned char)",
+    "CanTxMessage::CanTxMessage(CanCategory, unsigned long, unsigned char, unsigned int, bool)",
+    "CanTxMessage::~CanTxMessage()",
+    "CanTxMessage::operator[](unsigned int)"
+  ],
+  "unverified_remaining_r65_link_symbols": [
+    "setCanBaud(unsigned int, int)",
+    "stopCanPins()",
+    "startCanPins()",
+    "setCanListenMode(unsigned int, bool)",
+    "tryResetWatchdog()"
+  ],
+  "full_engine_link_rerun": false,
+  "test": {
+    "runs": 3,
+    "successful_runs": 3,
+    "checks_per_run": 5516,
+    "checks_total": 16548,
+    "virtual_frames_accepted_per_run": 1316,
+    "virtual_frames_total": 3948,
+    "virtual_transport_attempts_per_run": 1318,
+    "producer_core": 1,
+    "service_core": 0,
+    "queue_saturation_rounds": 32,
+    "cancellation_reset_rounds": 16,
+    "watchdog_warning_observed": false,
+    "elf_sha256": "d0bd46ebfb4348bcb61ad2a103341d5d49c8b0acd42e6049306f5a6ebda814a9",
+    "merged_image_sha256": "60a586656cfe449ff91763f02434147050c6d4ba9c9683f63a098db415553f6a",
+    "log_sha256_each": "541f90ff86713683bd800a97c87b23306ade1a4fd1f875d10d1172cc4b087a03",
+    "cases": [
+      "Two virtual bus FIFO ordering and payload checks",
+      "32-entry queue saturation and drop accounting",
+      "Retryable transmit busy and 100ms in-flight expiration",
+      "Explicit bus removal/restoration and disabled transmission",
+      "Cross-core blocking senders with successful completion",
+      "Timed-out queued sender cancellation without late transmit",
+      "Reset while sender is waiting",
+      "Third producer waits for completion slot availability"
+    ]
+  },
+  "exact_local_source_blobs": {
+    "firmware/hw_layer/drivers/can/can_msg_tx.cpp": "8c8e9487e9a2e4c01040276e8540c046b0d465e3",
+    "firmware/hw_layer/ports/esp32s3/native_can_tx_sync.h": "6f0c3e2467bbf05c360d308f2d32018d04420a33",
+    "esp32s3/runtime/can_tx_probe/main/global.h": "debbdb654e71caf47ddc40f89b7ac674f2b7c45f",
+    "esp32s3/runtime/can_tx_probe/main/main.cpp": "75f7c0303df9cd42744be6f76800f9e42040ff57",
+    "esp32s3/runtime/can_tx_probe/main/pch.h": "e31b58ca409490491b3cf6a56bf3b141a71b1a41",
+    "esp32s3/runtime/can_tx_probe/main/periodic_thread_controller.h": "560b24bd39e4ac9115327ce9c5a7de45c180818c",
+    "esp32s3/runtime/can_tx_probe/build_probe.py": "ee2a9ba64aa96862b66215146ab3cedf9fc6f443"
+  },
+  "verified_base_header_blobs": {
+    "firmware/controllers/can/can.h": "bde4463f24b6ca5a810be656aebcdf67d2576e53",
+    "esp32s3/runtime/all_module_can_declarations.h": "ddb3684050d2c4846635de38528d113a85e0a11e"
+  },
+  "limitations": [
+    "Native TX adapter is task-context only; aborts from ISR or scheduler-locked context. Existing original engine call sites need full integration audit. Mutex protects queue/slots, not all original Engine config fields. Forced task deletion while waiting is unsupported.",
+    "Actual CAN HAL, RX task, bitrate and pin lifecycle remain unimplemented or unverified. Test virtual canTransmit only accepts benign fixture frames. No physical GPIO or traffic.",
+    "Full original Engine startup, CMake full-source target and non-native targets not rerun. All four symbols link in the probe but new live full-engine link count is unknown."
+  ]
+}

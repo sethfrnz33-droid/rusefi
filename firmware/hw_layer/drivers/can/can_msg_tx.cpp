@@ -24,6 +24,43 @@ fifo_buffer<CANTxFrame, TEST_CAN_BUFFER_SIZE> txCanBuffer;
 extern CanSniffer canSniffer;
 #endif
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+#include "native_can_tx_sync.h"
+namespace {
+using TxWaitQueue = rusefi::esp32s3::can_tx::WaitQueue;
+using TxMutex = rusefi::esp32s3::can_tx::Mutex;
+void txQueueInit(TxWaitQueue*) {} // constructed by C++
+void txMutexInit(TxMutex*) {} // constructed by C++
+void txMutexLock(TxMutex* m) { m->lock(); }
+void txMutexUnlock(TxMutex* m) { m->unlock(); }
+void txLock() { rusefi::esp32s3::can_tx::lock(); }
+void txUnlock() { rusefi::esp32s3::can_tx::unlock(); }
+void txReschedule() {} // FreeRTOS mutex release handles scheduling
+void txWakeAll(TxWaitQueue* q, msg_t result) { q->wakeAll(result); }
+msg_t txWait(TxWaitQueue* q, sysinterval_t timeout) { return q->wait(timeout); }
+sysinterval_t txElapsed(systime_t start) { return xTaskGetTickCount() - start; }
+}
+#ifndef MSG_TIMEOUT
+#define MSG_TIMEOUT ((msg_t)-1)
+#endif
+#ifndef TIME_IMMEDIATE
+#define TIME_IMMEDIATE 0
+#endif
+#else
+#define TxWaitQueue threads_queue_t
+#define TxMutex mutex_t
+#define txQueueInit osalThreadQueueObjectInit
+#define txMutexInit chMtxObjectInit
+#define txMutexLock chMtxLock
+#define txMutexUnlock chMtxUnlock
+#define txLock chSysLock
+#define txUnlock chSysUnlock
+#define txReschedule osalOsRescheduleS
+#define txWakeAll osalThreadDequeueAllI
+#define txWait osalThreadEnqueueTimeoutS
+#define txElapsed chVTTimeElapsedSinceX
+#endif
+
 bool verboseCanTxError = false;
 
 #if EFI_UNIT_TEST && !EFI_CAN_SUPPORT
@@ -45,10 +82,10 @@ struct CanTxCompletionSlot {
 	CompletionState state = CompletionState::Free;
 	msg_t result = MSG_TIMEOUT;
 #if !EFI_UNIT_TEST
-	threads_queue_t waiters;
+	TxWaitQueue waiters;
 
 	CanTxCompletionSlot() {
-		osalThreadQueueObjectInit(&waiters);
+		txQueueInit(&waiters);
 	}
 #endif
 };
@@ -64,31 +101,31 @@ struct CanTxBusState {
 	uint32_t generation = 0;
 	CanTxCompletionSlot slots[2];
 #if !EFI_UNIT_TEST
-	threads_queue_t producerWaiters;
-	mutex_t serviceMutex;
+	TxWaitQueue producerWaiters;
+	TxMutex serviceMutex;
 
 	CanTxBusState() {
-		osalThreadQueueObjectInit(&producerWaiters);
-		chMtxObjectInit(&serviceMutex);
+		txQueueInit(&producerWaiters);
+		txMutexInit(&serviceMutex);
 	}
 #endif
 };
 
 static CanTxBusState txBuses[EFI_CAN_BUS_COUNT];
 
-// Queue/slot changes are protected by chSysLock. This separate per-bus lock
+// Queue/slot changes are protected by txLock. This separate per-bus lock
 // spans serviceOne's HAL call, so reset/remove quiesces a bus before canStop.
 class CanTxBusServiceLock {
 public:
 	explicit CanTxBusServiceLock(CanTxBusState& bus) : m_bus(bus) {
 #if !EFI_UNIT_TEST
-		chMtxLock(&m_bus.serviceMutex);
+		txMutexLock(&m_bus.serviceMutex);
 #endif
 	}
 
 	~CanTxBusServiceLock() {
 #if !EFI_UNIT_TEST
-		chMtxUnlock(&m_bus.serviceMutex);
+		txMutexUnlock(&m_bus.serviceMutex);
 #endif
 	}
 
@@ -97,11 +134,11 @@ private:
 };
 
 #if !EFI_UNIT_TEST
-static threads_queue_t workWaiters;
+static TxWaitQueue workWaiters;
 static bool workNotified;
 struct CanTxWorkWaitersInit {
 	CanTxWorkWaitersInit() {
-		osalThreadQueueObjectInit(&workWaiters);
+		txQueueInit(&workWaiters);
 	}
 } canTxWorkWaitersInit;
 #endif
@@ -124,7 +161,7 @@ static void (*unitTestRescheduleHook)() = nullptr;
 // reports a "priority order violation" if we skip this step.
 static void rescheduleAfterWakeS() {
 #if !EFI_UNIT_TEST
-	osalOsRescheduleS();
+	txReschedule();
 #else
 	if (unitTestRescheduleHook) {
 		unitTestRescheduleHook();
@@ -134,7 +171,7 @@ static void rescheduleAfterWakeS() {
 
 static void wakeProducerWaitersI(CanTxBusState& bus) {
 #if !EFI_UNIT_TEST
-	osalThreadDequeueAllI(&bus.producerWaiters, MSG_OK);
+	txWakeAll(&bus.producerWaiters, MSG_OK);
 #else
 	UNUSED(bus);
 #endif
@@ -143,7 +180,7 @@ static void wakeProducerWaitersI(CanTxBusState& bus) {
 static void notifyWorkI() {
 #if !EFI_UNIT_TEST
 	workNotified = true;
-	osalThreadDequeueAllI(&workWaiters, MSG_OK);
+	txWakeAll(&workWaiters, MSG_OK);
 #endif
 }
 
@@ -162,7 +199,7 @@ static void resetBusI(size_t idx) {
 			slot.result = MSG_RESET;
 			slot.state = CompletionState::Done;
 #if !EFI_UNIT_TEST
-			osalThreadDequeueAllI(&slot.waiters, MSG_RESET);
+			txWakeAll(&slot.waiters, MSG_RESET);
 #endif
 		} else if (slot.state == CompletionState::Cancelled) {
 			releaseSlotI(bus, slot);
@@ -178,21 +215,21 @@ static void resetBusI(size_t idx) {
 		return;
 	}
 	CanTxBusServiceLock serviceLock(txBuses[idx]);
-	chSysLock();
+	txLock();
 	s_devices[idx] = device;
 	txBuses[idx].removed = false;
 	notifyWorkI();
 	rescheduleAfterWakeS();
-	chSysUnlock();
+	txUnlock();
 }
 
 /*static*/ void CanTxMessage::stopBus(size_t idx) {
 	if (idx < EFI_CAN_BUS_COUNT) {
 		CanTxBusServiceLock serviceLock(txBuses[idx]);
-		chSysLock();
+		txLock();
 		resetBusI(idx);
 		rescheduleAfterWakeS();
-		chSysUnlock();
+		txUnlock();
 	}
 }
 
@@ -205,21 +242,21 @@ static void resetBusI(size_t idx) {
 	CanTxBusServiceLock serviceLock(txBuses[idx]);
 	// Block new sends and clear this bus's queue under the same lock.
 	// Changing the generation tells waiting senders that their bus was reset.
-	chSysLock();
+	txLock();
 	s_devices[idx] = nullptr;
 	txBuses[idx].removed = true;
 	resetBusI(idx);
 	rescheduleAfterWakeS();
-	chSysUnlock();
+	txUnlock();
 }
 
 /*static*/ int CanTxMessage::getQueueDropCount(size_t idx) {
 	if (idx >= EFI_CAN_BUS_COUNT) {
 		return 0;
 	}
-	chSysLock();
+	txLock();
 	auto result = txBuses[idx].dropCount;
-	chSysUnlock();
+	txUnlock();
 	return result;
 }
 
@@ -240,7 +277,7 @@ static void recordCanTransmitResult(size_t busIndex, CanCategory category, const
 	}
 #endif
 #if EFI_TUNER_STUDIO
-	chSysLock();
+	txLock();
 	if (msg == MSG_OK) {
 		engine->outputChannels.canWriteOk++;
 	} else {
@@ -248,7 +285,7 @@ static void recordCanTransmitResult(size_t busIndex, CanCategory category, const
 		engine->outputChannels.canWriteNotOk++;
 		txErrorCount[busIndex]++;
 	}
-	chSysUnlock();
+	txUnlock();
 
 	if (msg != MSG_OK && verboseCanTxError) {
 		efiPrintf("%s TX ERR CAN%d message: ID=%x/l=%x", getCanCategory(category), busIndex + 1,
@@ -265,10 +302,10 @@ static void recordCanTransmitResult(size_t busIndex, CanCategory category, const
 	CanTxBusServiceLock serviceLock(txBuses[busIndex]);
 	CanTxQueuedFrame item;
 	CANDriver* device;
-	chSysLock();
+	txLock();
 	auto& bus = txBuses[busIndex];
 	if (!bus.hasInFlight && bus.queue.isEmpty()) {
-		chSysUnlock();
+		txUnlock();
 		return false;
 	}
 	if (!bus.hasInFlight) {
@@ -288,7 +325,7 @@ static void recordCanTransmitResult(size_t busIndex, CanCategory category, const
 		releaseSlotI(bus, bus.slots[item.completionSlot]);
 	}
 	rescheduleAfterWakeS();
-	chSysUnlock();
+	txUnlock();
 	if (cancelled) {
 		return true;
 	}
@@ -323,7 +360,7 @@ static void recordCanTransmitResult(size_t busIndex, CanCategory category, const
 		recordCanTransmitResult(busIndex, item.category, item.frame, result);
 	}
 
-	chSysLock();
+	txLock();
 	// Release the head before notifying a waiter or unit-test reschedule hook.
 	bus.hasInFlight = false;
 	if (item.completionSlot >= 0) {
@@ -332,7 +369,7 @@ static void recordCanTransmitResult(size_t busIndex, CanCategory category, const
 			slot.result = result;
 			slot.state = CompletionState::Done;
 #if !EFI_UNIT_TEST
-			osalThreadDequeueAllI(&slot.waiters, MSG_OK);
+			txWakeAll(&slot.waiters, MSG_OK);
 #endif
 		} else if (slot.state == CompletionState::Cancelled) {
 			// The sender timed out after the worker took the frame. The worker
@@ -341,7 +378,7 @@ static void recordCanTransmitResult(size_t busIndex, CanCategory category, const
 		}
 	}
 	rescheduleAfterWakeS();
-	chSysUnlock();
+	txUnlock();
 	return true;
 }
 
@@ -352,14 +389,14 @@ static void recordCanTransmitResult(size_t busIndex, CanCategory category, const
 
 /*static*/ msg_t CanTxMessage::waitForWork(sysinterval_t timeout) {
 #if !EFI_UNIT_TEST
-	chSysLock();
+	txLock();
 	if (workNotified) {
 		workNotified = false;
-		chSysUnlock();
+		txUnlock();
 		return MSG_OK;
 	}
-	auto result = osalThreadEnqueueTimeoutS(&workWaiters, timeout);
-	chSysUnlock();
+	auto result = txWait(&workWaiters, timeout);
+	txUnlock();
 	return result;
 #else
 	UNUSED(timeout);
@@ -436,30 +473,30 @@ bool CanTxMessage::submit() {
 		return false;
 	}
 
-	chSysLock();
+	txLock();
 	auto& bus = txBuses[busIndex];
 	// Device removal is intentional during controller reconfiguration or a
 	// board's exclusive diagnostic transmission. Periodic producers keep
 	// running, so reject their frames until setDevice restores this bus.
 	if (bus.removed) {
-		chSysUnlock();
+		txUnlock();
 		return false;
 	}
 	if (!s_devices[busIndex]) {
-		chSysUnlock();
+		txUnlock();
 		criticalError("Send: CAN%d device not configured %s %x", busIndex + 1, getCanCategory(category),
 			(unsigned int)CAN_ID(m_frame));
 		return false;
 	}
 	if (bus.queue.isFull()) {
 		bus.dropCount++;
-		chSysUnlock();
+		txUnlock();
 		return false;
 	}
 	bus.queue.put({ m_frame, category, -1 });
 	notifyWorkI();
 	rescheduleAfterWakeS();
-	chSysUnlock();
+	txUnlock();
 	return true;
 #endif /* EFI_CAN_SUPPORT || EFI_UNIT_TEST */
 	return true;
@@ -485,14 +522,14 @@ msg_t CanTxMessage::submitAndWait(sysinterval_t timeout) {
 	uint32_t generation = 0;
 	bool generationCaptured = false;
 	for (;;) {
-		chSysLock();
+		txLock();
 		auto& bus = txBuses[busIndex];
 		if (!generationCaptured) {
 			generation = bus.generation;
 			generationCaptured = true;
 		}
 		if (!s_devices[busIndex] || bus.generation != generation) {
-			chSysUnlock();
+			txUnlock();
 			return MSG_RESET;
 		}
 		if (!bus.queue.isFull()) {
@@ -508,53 +545,53 @@ msg_t CanTxMessage::submitAndWait(sysinterval_t timeout) {
 		}
 		if (slotIndex >= 0) {
 			rescheduleAfterWakeS();
-			chSysUnlock();
+			txUnlock();
 			break;
 		}
 #if EFI_UNIT_TEST
-		chSysUnlock();
+		txUnlock();
 		if (timeout == TIME_IMMEDIATE || !unitTestWaitHook) {
-			chSysLock();
+			txLock();
 			txBuses[busIndex].dropCount++;
-			chSysUnlock();
+			txUnlock();
 			return MSG_TIMEOUT;
 		}
 		unitTestWaitHook(busIndex);
 #else
-		if (chVTTimeElapsedSinceX(start) >= timeout) {
+		if (txElapsed(start) >= timeout) {
 			bus.dropCount++;
-			chSysUnlock();
+			txUnlock();
 			return MSG_TIMEOUT;
 		}
-		auto remaining = timeout - chVTTimeElapsedSinceX(start);
-		osalThreadEnqueueTimeoutS(&bus.producerWaiters, remaining);
-		chSysUnlock();
+		auto remaining = timeout - txElapsed(start);
+		txWait(&bus.producerWaiters, remaining);
+		txUnlock();
 #endif
 	}
 
 	for (;;) {
-		chSysLock();
+		txLock();
 		auto& bus = txBuses[busIndex];
 		auto& slot = bus.slots[slotIndex];
 		if (slot.state == CompletionState::Done) {
 			auto result = slot.result;
 			releaseSlotI(bus, slot);
 			rescheduleAfterWakeS();
-			chSysUnlock();
+			txUnlock();
 			return result;
 		}
 		if (slot.state == CompletionState::Cancelled) {
-			chSysUnlock();
+			txUnlock();
 			return MSG_TIMEOUT;
 		}
 #if EFI_UNIT_TEST
-		chSysUnlock();
+		txUnlock();
 		if (timeout == TIME_IMMEDIATE || !unitTestWaitHook) {
-			chSysLock();
+			txLock();
 			if (slot.state == CompletionState::Pending) {
 				slot.state = CompletionState::Cancelled;
 			}
-			chSysUnlock();
+			txUnlock();
 			return MSG_TIMEOUT;
 		}
 		unitTestWaitHook(busIndex);
@@ -562,14 +599,14 @@ msg_t CanTxMessage::submitAndWait(sysinterval_t timeout) {
 		// Tests leave the hook unset to simulate a timeout.
 		continue;
 #else
-		if (chVTTimeElapsedSinceX(start) >= timeout) {
+		if (txElapsed(start) >= timeout) {
 			slot.state = CompletionState::Cancelled;
-			chSysUnlock();
+			txUnlock();
 			return MSG_TIMEOUT;
 		}
-		auto remaining = timeout - chVTTimeElapsedSinceX(start);
-		osalThreadEnqueueTimeoutS(&slot.waiters, remaining);
-		chSysUnlock();
+		auto remaining = timeout - txElapsed(start);
+		txWait(&slot.waiters, remaining);
+		txUnlock();
 #endif
 	}
 #else
