@@ -1,0 +1,35 @@
+{
+  "scope": "Targeted CMake signature source recovery only; no fresh aggregate count, executable link or boot. R69 branch changes affect other files; tested R68 overlay, unchanged signature inputs verified against R69 tree.",
+  "parent": "33d0eb6516da88040738fe8051fe613197739f78",
+  "source_overlay_sha256": "dbe73faf368325ea1052599023e9be43b4a81e19a6163bf051de797ef08ffa93",
+  "inputs": {
+    "previous_cmake_blob": "215be99f16d7328da6e7eb8db97b718a9a1a4147",
+    "tested_cmake_blob": "3946efb19f9f82ceb92b97fd6b0b499726077bbe",
+    "signature_source_blob": "c9ee0faac7dea6ece84bbcf9c72bf6ddc877f772",
+    "generated_metadata_blob": "7306dc464d3ca27b7cfc657e335c4690bff5d489"
+  },
+  "toolchain": "Xtensa esp-13.2.0_20240530, ESP-IDF 5.3.1 offline source",
+  "environment_limitations": "Offline SDK archive extraction rejected one malformed NimBLE symlink; missing argcomplete metadata in pyclang dependency preflight required locally disabling only the SDK Python dependency check. No SDK source or feature changes committed. CMake configured the 421-source object target.",
+  "baseline": {
+    "returncode": 1,
+    "first_error": "SIGNATURE_H_OVERRIDE missing; TS_SIGNATURE undeclared",
+    "log_sha256": "3b2280408f1b61fd35a8ebc6566d3a5d91ce6d882aca21c392cc5765a381d9a6"
+  },
+  "fixed": {
+    "returncode": 0,
+    "target": "rusefi_full_engine_objects/signature.cpp.obj",
+    "object_sha256": "e8c7f9c50b5b16588a94aff04fc06b10ce231110b8a0a897a4b83180aa65ccf4",
+    "log_sha256": "ef19d7f04d468d9cad40daab063612a0687c630ebbb5d5a503be8f0a7f73b773",
+    "nm": "00000000 T getTsSignature()",
+    "embedded_fixture_signature": "rusEFI master.2026.12.04.proteus_f7.762353213"
+  },
+  "negative": {
+    "returncode": 1,
+    "mutation": "SIGNATURE_HASH 762353213 -> 762353214, TS_SIGNATURE unchanged",
+    "diagnostic": "Generated ABI fixture signature/hash mismatch",
+    "log_sha256": "a9e972588b25ec4998b979cc91abc88fecc7a4b35ee80a91e322d1f1bb5c7603",
+    "restored_configure": 0,
+    "restored_compile": 0
+  },
+  "remaining": "No physical CAN mapping selected, CAN lifecycle and Ethernet unresolved. Real ESP32-S3 production INI signature must be generated independently; this preserves existing Proteus F7 audit ABI only."
+}

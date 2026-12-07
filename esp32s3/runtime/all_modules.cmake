@@ -87,6 +87,28 @@ message(STATUS "${module_target}: ${source_count} required sources; object audit
 set_property(SOURCE "${F}/controllers/can/isotp/isotp.cpp" APPEND PROPERTY COMPILE_DEFINITIONS HAL_USE_CAN=1)
 
 if(RUSEFI_FULL_ENGINE_SOURCE_SET)
+    # The normal Make build generates a small, independently rebuilt signature
+    # header. Offline audit snapshots only contain the matching generated meta
+    # header, so extract its exact two definitions rather than inventing an ID.
+    # This is the Proteus F7 ABI fixture, not a production ESP32-S3 signature.
+    set(audit_meta "${F}/controllers/generated/rusefi_generated_proteus_f7.h")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${audit_meta}")
+    file(STRINGS "${audit_meta}" audit_signature_hash REGEX "^#define SIGNATURE_HASH [0-9]+$")
+    file(STRINGS "${audit_meta}" audit_ts_signature REGEX "^#define TS_SIGNATURE \"[^\"]+\"$")
+    list(LENGTH audit_signature_hash audit_hash_count)
+    list(LENGTH audit_ts_signature audit_signature_count)
+    if(NOT audit_hash_count EQUAL 1 OR NOT audit_signature_count EQUAL 1)
+        message(FATAL_ERROR "Missing or ambiguous generated ABI fixture signature")
+    endif()
+    string(REGEX REPLACE "^#define SIGNATURE_HASH " "" audit_hash "${audit_signature_hash}")
+    if(NOT audit_ts_signature MATCHES "[.]proteus_f7[.]${audit_hash}\"$")
+        message(FATAL_ERROR "Generated ABI fixture signature/hash mismatch")
+    endif()
+    set(audit_signature_header "${CMAKE_CURRENT_BINARY_DIR}/signature_proteus_f7.h")
+    file(CONFIGURE OUTPUT "${audit_signature_header}" CONTENT
+        "#pragma once\n@audit_signature_hash@\n@audit_ts_signature@\n" @ONLY)
+    set_property(SOURCE "${F}/console/binary/signature.cpp" APPEND PROPERTY COMPILE_DEFINITIONS
+        "SIGNATURE_H_OVERRIDE=\"${audit_signature_header}\"" SHORT_BOARD_NAME=proteus_f7)
     # Native class layout requires rebuilding every application object together.
     # These platform implementations are additional to the fixed 421-input
     # upstream application manifest, never replacements for missing sources.
