@@ -11,7 +11,7 @@ The user authorized GPIO selection for two TLE8888 devices. This is a proposed c
 | SIP (SPI MOSI) | 43 | 43 |
 | SDO (SPI MISO) | 44 | 44 |
 
-Other MCU assignments: crank GPIO1, cam GPIO2 (conditioned digital only); CAN TX GPIO40 and RX GPIO39 (one TWAI controller, board-selected transceiver); GPIO47 is an arm request to external fail-safe hardware; GPIO48 is a reserved auxiliary SPI chip select for future sensor expansion. Native USB on 19/20, boot straps 0/3/45/46, flash/PSRAM GPIO26–37 and non-module pads remain excluded. No spare nonreserved GPIOs in this allocation. Native ADC pins are not allocated for analog measurements; external sensor acquisition remains to be designed. All 16 timing pins are in GPIO bank 0, separate from SPI, CAN and the arm request.
+Other MCU assignments: crank GPIO1, cam GPIO2 (conditioned digital only); CAN TX GPIO40 and RX GPIO39 (one TWAI controller, board-selected transceiver); GPIO47 is an arm request to external fail-safe hardware; GPIO48 is allocated to the external universal sensor interface (R81; see UNIVERSAL_INPUTS.md). Native USB on 19/20, boot straps 0/3/45/46, flash/PSRAM GPIO26–37 and non-module pads remain excluded. No spare nonreserved GPIOs in this allocation. Native ADC pins are not allocated for analog measurements; the external subsystem must support 20 individually configurable universal inputs. See [R81 universal input requirements](UNIVERSAL_INPUTS.md). All 16 timing pins are in GPIO bank 0, separate from SPI, CAN and the arm request.
 
 ## Electrical constraints and unfinished work
 
