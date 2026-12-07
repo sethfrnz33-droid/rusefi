@@ -1,0 +1,187 @@
+{
+  "revision": "R64",
+  "scope": "Original Engine construction and selected engine computations in native ESP32-S3 emulation, no module lifecycle or physical I/O. Reuses full R63 available application objects; no fresh full compilation replay. Ethernet unavailable guard is an explicit fatal refusal, not an implementation; original Ethernet source remains failed in the application manifest. Production and TunerStudio disabled. Not flashable vehicle firmware.",
+  "application_sources": 421,
+  "compiled": 354,
+  "compile_failed": 36,
+  "local_missing_inputs": 31,
+  "repository_missing_lua_inputs": 0,
+  "registered_modules": 47,
+  "standalone_validated": 1,
+  "full_engine_integrated": 0,
+  "failures": [
+    {
+      "source": "console/binary/signature.cpp",
+      "first_blocker": "#include expects FILENAME"
+    },
+    {
+      "source": "console/binary_mlg_log/binary_mlg_logging.cpp",
+      "first_blocker": "updateTunerStudioState"
+    },
+    {
+      "source": "console/eficonsole.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "console/status_loop.cpp",
+      "first_blocker": "efiPrintfProto"
+    },
+    {
+      "source": "controllers/algo/engine_type_impl.cpp",
+      "first_blocker": "magic_enum.hpp"
+    },
+    {
+      "source": "controllers/can/can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller_misc.cpp",
+      "first_blocker": "incomplete tskTaskControlBlock"
+    },
+    {
+      "source": "controllers/lua/lua.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_class_adapters.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_heap.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_ext.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_registry.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_util.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/modules/ethernet_console/ethernet_console.cpp",
+      "first_blocker": "lwipthread.h"
+    },
+    {
+      "source": "development/hw_layer/poten.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "hw_layer/drivers/adc/ads7128.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/can/can_hw.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "hw_layer/drivers/can/can_msg_tx.cpp",
+      "first_blocker": "MSG_TIMEOUT"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/drv8860.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/l9779.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/mc33810.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/mc33972.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle6240.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle8888.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle9104.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle9201.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/mmc_card.cpp",
+      "first_blocker": "NO_CACHE"
+    },
+    {
+      "source": "hw_layer/smart_gpio.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "main.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "rusefi.cpp",
+      "first_blocker": "memstreams.h"
+    },
+    {
+      "source": "util/datalogging.cpp",
+      "first_blocker": "chmtx.h"
+    },
+    {
+      "source": "util/loggingcentral.cpp",
+      "first_blocker": "loggingPostBuffer declaration"
+    },
+    {
+      "source": "util/os_util.cpp",
+      "first_blocker": "chVTSetI"
+    }
+  ],
+  "engine_construction_gate": {
+    "initial_link_returncode": 0,
+    "initial_boot_failure": "EngineState constructor accessed GPTimer clock before initialization; addr2line confirmed getTimeNowLowerNt -> getTimeNowNt -> EngineState::EngineState -> Engine::Engine -> global constructor.",
+    "resolution": "Reserve aligned storage at original ___engine linker symbol. Initialize GPTimer on core 1 after FreeRTOS startup before placement-constructing Engine. Do not loosen scheduler clock guard.",
+    "final_link_returncode": 0,
+    "engine_bytes": 22880,
+    "application_objects_available": 354,
+    "ethernet_guard_objects": 1,
+    "elf_sha256": "52876df516b4bf1d3551df91abf09ef6e88a9a3b030046e9f8551b80c4f5e143",
+    "merged_image_sha256": "2c72d6db3fee4df1ef079dcc61ee1eb55f4fcc7e00e984a1891508bbdf33b9ff",
+    "runs": 3,
+    "successful_runs": 3,
+    "checks_per_run": 3339,
+    "checks_total": 10017,
+    "scheduled_events_per_run": 512,
+    "scheduled_events_total": 1536,
+    "early_events": 0,
+    "max_late_ticks": 7,
+    "nt_ticks_per_us": 4,
+    "max_virtual_lateness_us": 1.75,
+    "watchdog_warning_observed": false,
+    "assertions_scope": "Original constructor and setConfig, original base/fuel/ignition/cranking default generators, 128-point original primary injector mass/duration sweep and zero-mass test, 128 original Lua-state reset rounds, actual Engine-owned GPTimer ISR dispatch of 512 benign callbacks in order, no early execution or firmware errors. No Lua interpreter, engine main loop, trigger input, module init, real CAN/Wi-Fi or vehicle I/O."
+  },
+  "tested_blobs": {
+    "esp32s3/runtime/engine_link_gate/engine_owner.cpp": "c274ea59b1c81ded59edb78e2ebe1cf3b036fa08",
+    "esp32s3/runtime/engine_link_gate/ethernet_unavailable.cpp": "7a8b6b7123810a7a09ce53b94858023652a09be5",
+    "esp32s3/runtime/engine_link_gate/r64_link.py": "80924a1c063117324aa73af5a1b235859dcc0752"
+  },
+  "next_priority": "Native original startup and module lifecycle; recover local pinned dependency files and real Ethernet/TunerStudio integration. No further bypass of missing services."
+}

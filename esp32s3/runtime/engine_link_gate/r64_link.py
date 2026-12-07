@@ -1,0 +1,6 @@
+import json,pathlib as P,subprocess,re,hashlib
+lab=P.Path('/tmp/ruslab'); root=lab/'src/rusefi';gate=root/'esp32s3/runtime/engine_link_gate';out=lab/'r64-engine-link';out.mkdir(exist_ok=True)
+base=json.load(open(lab/'engine-link/compile-base.json'));a=base['arguments']+['-DRUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME=1','-DMODULE_FAN_CONTROL=1','-DMODULE_FUEL_PUMP=1']
+for name in ['engine_owner','ethernet_unavailable']:
+ p=subprocess.run(a+['-c','-o',str(out/(name+'.o')),str(gate/(name+'.cpp'))],cwd=base['directory'],capture_output=True,text=True);(out/(name+'.log')).write_text(p.stdout+p.stderr);print(name,p.returncode,flush=True);assert p.returncode==0
+args=json.load(open(lab/'r63-engine-link/link-command.json'));args=[str(out/'engine_owner.o') if x==str(lab/'r63-engine-link/owner.o') else x for x in args];i=args.index('-o');args[i+1]=str(out/'engine.elf');args[i:i]=[str(out/'ethernet_unavailable.o')];args=[('-Wl,--Map='+str(out/'engine.map')) if x.startswith('-Wl,--Map=') else x for x in args];(out/'link-command.json').write_text(json.dumps(args,indent=2)+'\n');p=subprocess.run(args,cwd=lab/'cli-build',capture_output=True,text=True);(out/'link.log').write_text(p.stdout+p.stderr);print('final link',p.returncode,flush=True);assert p.returncode==0
