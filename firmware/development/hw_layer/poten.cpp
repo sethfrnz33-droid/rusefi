@@ -11,9 +11,8 @@
 #include "poten.h"
 #include "eficonsole.h"
 #include "hardware.h"
-#include "mpu_util.h"
-
 #if HAL_USE_SPI
+#include "mpu_util.h"
 
 /**
  * MCP42010 digital potentiometer driver

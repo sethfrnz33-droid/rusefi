@@ -80,9 +80,9 @@
 
 #endif
 
-static NO_CACHE FileBufferedWriter logBuffer;
-
 #if EFI_PROD_CODE
+
+static NO_CACHE FileBufferedWriter logBuffer;
 
 // This is dirty workaround to fix compilation without adding this function prototype
 // to error_handling.h file that will also need to add "ff.h" include to same file and

@@ -25,6 +25,10 @@
  */
 
 #include "pch.h"
+#include "loggingcentral.h"
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && !EFI_TEXT_LOGGING
+#include "native_audit_diagnostics.h"
+#endif
 
 /* for isprint() */
 #include <ctype.h>
@@ -153,6 +157,12 @@ size_t terminateLogLine(char* buffer, size_t bufferSize, size_t untruncatedLen) 
 }
 
 void efiPrintfInternal(const char *format, ...) {
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && !EFI_TEXT_LOGGING
+	va_list ap;
+	va_start(ap, format);
+	rusefi::esp32s3::emitAuditDiagnostic(format, ap);
+	va_end(ap);
+#endif
 #if EFI_UNIT_TEST || EFI_SIMULATOR
 	/*
 	 * Skip printf to stdout from ISR context — the C runtime's printf/vprintf

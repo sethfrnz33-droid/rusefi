@@ -26,7 +26,17 @@
 
 #include "eficonsole.h"
 #include "console_io.h"
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+#include "esp_system.h"
+#include "esp_idf_version.h"
+#include "global_shared.h"
+#include "loggingcentral.h"
+#if HAL_USE_WDG
+#include "mpu_watchdog.h"
+#endif
+#else
 #include "mpu_util.h"
+#endif
 #include "board_overrides.h"
 
 std::optional<setup_custom_board_overrides_type> custom_board_boardSayHello;
@@ -57,7 +67,11 @@ void boardSayHello() {
 static void sayHello() {
 	efiPrintf(PROTOCOL_HELLO_PREFIX " rusEFI LLC (c) 2012-2026. All rights reserved.");
 	efiPrintf(PROTOCOL_HELLO_PREFIX " rusEFI v%d@%u now=%d", getRusEfiVersion(), /*do we have a working way to print 64 bit values?!*/(int)SIGNATURE_HASH, (int)getTimeNowMs());
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	efiPrintf(PROTOCOL_HELLO_PREFIX " ESP-IDF:       %s", esp_get_idf_version());
+#else
 	efiPrintf(PROTOCOL_HELLO_PREFIX " Chibios Kernel:       %s", CH_KERNEL_VERSION);
+#endif
 	efiPrintf(PROTOCOL_HELLO_PREFIX " Compiled:     " __DATE__ " - " __TIME__ "");
 	efiPrintf(PROTOCOL_HELLO_PREFIX " COMPILER=%s", __VERSION__);
 #if EFI_USE_OPENBLT
@@ -153,6 +167,9 @@ static void sayHello() {
 	}
 #endif
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	efiPrintf("CONFIG_FREERTOS_IDLE_TASK_STACKSIZE=%d", CONFIG_FREERTOS_IDLE_TASK_STACKSIZE);
+#else
 	efiPrintf("PORT_IDLE_THREAD_STACK_SIZE=%d", PORT_IDLE_THREAD_STACK_SIZE);
 
 	efiPrintf("CH_DBG_ENABLE_ASSERTS=%d", CH_DBG_ENABLE_ASSERTS);
@@ -161,6 +178,7 @@ static void sayHello() {
 #endif
 	efiPrintf("CH_DBG_SYSTEM_STATE_CHECK=%d", CH_DBG_SYSTEM_STATE_CHECK);
 	efiPrintf("CH_DBG_ENABLE_STACK_CHECK=%d", CH_DBG_ENABLE_STACK_CHECK);
+#endif
 
 	/**
 	 * Time to finish output. This is needed to avoid mix-up of this methods output and console command confirmation
@@ -193,7 +211,12 @@ int CountFreeStackSpace(const void* wabase) {
  * This methods prints all threads, their stack usage, and their total times
  */
 static void cmd_threads() {
-#if CH_DBG_THREADS_PROFILING && CH_DBG_FILL_THREADS
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	// Avoid reading private FreeRTOS TCB fields. The current task watermark
+	// is available even without the optional all-task trace facility.
+	efiPrintf("%s: stack minimum free bytes=%u", pcTaskGetName(nullptr),
+		static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
+#elif CH_DBG_THREADS_PROFILING && CH_DBG_FILL_THREADS
 	thread_t* tp = chRegFirstThread();
 
 	efiPrintf("name\twabase\ttime\tfree stack");

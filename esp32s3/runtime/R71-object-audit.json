@@ -1,0 +1,79 @@
+{
+  "revision": "R71",
+  "parent": "27705c4e2882e4c90783636ca96b96aeb58ff333",
+  "scope": "Incremental Ninja full object target from R70 environment; EFI_PROD_CODE=0 and EFI_TUNER_STUDIO=0; not production.",
+  "application_sources": 421,
+  "compiled": 407,
+  "compile_failed": 14,
+  "native_support_compiled": 5,
+  "native_support_total": 5,
+  "previous": {
+    "revision": "R70",
+    "compiled": 403,
+    "total": 421
+  },
+  "failed_objects_present": 0,
+  "failures": [
+    "controllers/modules/ethernet_console/ethernet_console.cpp",
+    "hw_layer/drivers/adc/ads7128.cpp",
+    "hw_layer/drivers/can/can_hw.cpp",
+    "hw_layer/drivers/gpio/drv8860.cpp",
+    "hw_layer/drivers/gpio/l9779.cpp",
+    "hw_layer/drivers/gpio/mc33810.cpp",
+    "hw_layer/drivers/gpio/mc33972.cpp",
+    "hw_layer/drivers/gpio/tle6240.cpp",
+    "hw_layer/drivers/gpio/tle8888.cpp",
+    "hw_layer/drivers/gpio/tle9104.cpp",
+    "hw_layer/drivers/gpio/tle9201.cpp",
+    "hw_layer/smart_gpio.cpp",
+    "main.cpp",
+    "rusefi.cpp"
+  ],
+  "recovered": [
+    {
+      "file": "console/eficonsole.cpp",
+      "scope": "Native ESP-IDF hello and current-task stack watermark; command transport not validated."
+    },
+    {
+      "file": "util/loggingcentral.cpp",
+      "scope": "Original diagnostic entrypoint uses existing audit-only task context sink; no native TS text queue."
+    },
+    {
+      "file": "hw_layer/mmc_card.cpp",
+      "scope": "Production-only file writer moved into existing production guard; offline status functions compile, storage not ported."
+    },
+    {
+      "file": "development/hw_layer/poten.cpp",
+      "scope": "SPI-only header moved inside existing HAL_USE_SPI guard; disabled driver object only."
+    }
+  ],
+  "build": {
+    "returncode": 1,
+    "failed_ninja_outputs": 14,
+    "log_sha256": "1ac4541b4071590d4f4e552f3f3df36a47659184e2d06d59cfe02ec24cc1ef5e",
+    "compile_database_sha256": "f43055b0f4049253bfdfff0309d884f501b9807c9b99d755012fdfddd90d7c69"
+  },
+  "diagnostics_fixture": {
+    "returncode": 0,
+    "log_sha256": "1c171f13e94baac0ddc90e95b8d80d250b92d106b61dc62d3b66035ba4875dc1"
+  },
+  "relocatable": {
+    "returncode": 0,
+    "application_objects": 407,
+    "native_support_objects": 5,
+    "diagnostic_fixture_objects": 1,
+    "total_objects": 413,
+    "sha256": "eed7132a9e62c11fb95a3e43a01153d7fdd4519d369db8755631d63357f0e0a1",
+    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "nm": "Strong definitions: initializeConsole(), loggingPostBuffer(LogBufferBase*), updateSdCardLiveFlags(), priv::efiPrintfInternal(char const*, ...)."
+  },
+  "exact_tested_blobs": {
+    "firmware/hw_layer/mmc_card.cpp": "8ea1040a8bb49532a0b879bf7075cdb9b4788357",
+    "firmware/development/hw_layer/poten.cpp": "e274b808777fba91c4fdf6578f82f65589d56c7b",
+    "firmware/util/loggingcentral.cpp": "099a735057acd6fb8c76a69f8d24f771f7652a38",
+    "firmware/console/eficonsole.cpp": "b2c740af32969e393177727d734aee8963013fc7",
+    "esp32s3/runtime/engine_link_gate/native_diagnostics.cpp": "3bdd1cd11e87eab49ca2bb8f3a264b0fc07b065f",
+    "firmware/hw_layer/ports/esp32s3/native_audit_diagnostics.h": "c9acfdfb7272530047ee8134bc3e84e4f8545f6a"
+  },
+  "limitations": "No final ELF, emulator run, physical CAN, Ethernet, SD or SPI port in this pass. Native diagnostic sink remains fatal for ISR/locked contexts as previously, not a production solution. Existing disabled text logging buffer post semantics unchanged. No complete fresh build; prior offline SDK Python dependency preflight bypass remains."
+}
