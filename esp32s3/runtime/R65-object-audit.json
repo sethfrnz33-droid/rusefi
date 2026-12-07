@@ -1,0 +1,219 @@
+{
+  "revision": "R65",
+  "scope": "Verified dependency archive restoration and targeted compilation of all 67 previously failed or missing manifest inputs, reusing 354 R63 successful objects. Final Lua-dependent objects recompiled after native luaconf changes. Not a fresh full replay or tested CMake build. Production and TunerStudio disabled; 421 original application inputs retained.",
+  "application_sources": 421,
+  "compiled": 396,
+  "previous_compiled": 354,
+  "recovered_count": 42,
+  "compile_failed": 25,
+  "local_missing_inputs": 0,
+  "registered_modules": 47,
+  "standalone_validated": 1,
+  "full_engine_integrated": 0,
+  "recovered": [
+    "controllers/algo/engine_type_impl.cpp",
+    "controllers/can/can_rx.cpp",
+    "controllers/engine_controller.cpp",
+    "controllers/lua/lua.cpp",
+    "controllers/lua/lua_can_rx.cpp",
+    "controllers/lua/lua_class_adapters.cpp",
+    "controllers/lua/lua_heap.cpp",
+    "controllers/lua/lua_hooks.cpp",
+    "controllers/lua/lua_hooks_ext.cpp",
+    "controllers/lua/lua_hooks_registry.cpp",
+    "controllers/lua/lua_hooks_util.cpp",
+    "ext/lua/lapi.c",
+    "ext/lua/lauxlib.c",
+    "ext/lua/lbaselib.c",
+    "ext/lua/lcode.c",
+    "ext/lua/lcorolib.c",
+    "ext/lua/lctype.c",
+    "ext/lua/ldblib.c",
+    "ext/lua/ldebug.c",
+    "ext/lua/ldo.c",
+    "ext/lua/ldump.c",
+    "ext/lua/lfunc.c",
+    "ext/lua/lgc.c",
+    "ext/lua/linit.c",
+    "ext/lua/liolib.c",
+    "ext/lua/llex.c",
+    "ext/lua/lmathlib.c",
+    "ext/lua/lmem.c",
+    "ext/lua/loadlib.c",
+    "ext/lua/lobject.c",
+    "ext/lua/lopcodes.c",
+    "ext/lua/lparser.c",
+    "ext/lua/lstate.c",
+    "ext/lua/lstring.c",
+    "ext/lua/lstrlib.c",
+    "ext/lua/ltable.c",
+    "ext/lua/ltablib.c",
+    "ext/lua/ltm.c",
+    "ext/lua/lundump.c",
+    "ext/lua/lutf8lib.c",
+    "ext/lua/lvm.c",
+    "ext/lua/lzio.c"
+  ],
+  "failures": [
+    {
+      "source": "console/binary/signature.cpp",
+      "first_blocker": "#include expects FILENAME"
+    },
+    {
+      "source": "console/binary_mlg_log/binary_mlg_logging.cpp",
+      "first_blocker": "updateTunerStudioState"
+    },
+    {
+      "source": "console/eficonsole.cpp",
+      "first_blocker": "port_mpu_util.h"
+    },
+    {
+      "source": "console/status_loop.cpp",
+      "first_blocker": "efiPrintfProto"
+    },
+    {
+      "source": "controllers/engine_controller_misc.cpp",
+      "first_blocker": "incomplete tskTaskControlBlock"
+    },
+    {
+      "source": "controllers/modules/ethernet_console/ethernet_console.cpp",
+      "first_blocker": "lwipthread.h"
+    },
+    {
+      "source": "development/hw_layer/poten.cpp",
+      "first_blocker": "port_mpu_util.h"
+    },
+    {
+      "source": "hw_layer/drivers/adc/ads7128.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/can/can_hw.cpp",
+      "first_blocker": "port_mpu_util.h"
+    },
+    {
+      "source": "hw_layer/drivers/can/can_msg_tx.cpp",
+      "first_blocker": "MSG_TIMEOUT"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/drv8860.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/l9779.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/mc33810.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/mc33972.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle6240.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle8888.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle9104.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle9201.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/mmc_card.cpp",
+      "first_blocker": "NO_CACHE"
+    },
+    {
+      "source": "hw_layer/smart_gpio.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "main.cpp",
+      "first_blocker": "port_mpu_util.h"
+    },
+    {
+      "source": "rusefi.cpp",
+      "first_blocker": "memstreams.h"
+    },
+    {
+      "source": "util/datalogging.cpp",
+      "first_blocker": "chmtx.h"
+    },
+    {
+      "source": "util/loggingcentral.cpp",
+      "first_blocker": "loggingPostBuffer declaration"
+    },
+    {
+      "source": "util/os_util.cpp",
+      "first_blocker": "chVTSetI"
+    }
+  ],
+  "dependencies": {
+    "archive_sha256": "13a752cdfd9b9e949944eaea2741d6deff3479c48cdaae3457da9172eb06e5b0",
+    "verified_files": 72,
+    "normalized_crlf_files": 14,
+    "interpreter_objects": 31,
+    "version": "5.4.8"
+  },
+  "original_owner_executable_link": {
+    "application_objects": 396,
+    "first_unresolved_symbols": 14,
+    "final_unresolved_symbols": 12,
+    "returncode": 1,
+    "elf_exists": false,
+    "combined_sha256": "c1dc78c9c7b344d293518cadcc8f1e994db5cc06e3c62e819bb35ab54771572b",
+    "report_sha256": "5b30f6f3b0ade3e48f5186235abfc41a3da1e54b775a69d192c336e38da79ea4",
+    "unresolved": [
+      "chVTSetAny(virtual_timer_t*, unsigned long, void (*)(void*, void*), void*)",
+      "setCanBaud(unsigned int, int)",
+      "stopCanPins()",
+      "startCanPins()",
+      "chVTObjectInit(virtual_timer_t*)",
+      "setCanListenMode(unsigned int, bool)",
+      "tryResetWatchdog()",
+      "getSecondsSinceChannelsRequest()",
+      "CanTxMessage::setDlc(unsigned char)",
+      "CanTxMessage::CanTxMessage(CanCategory, unsigned long, unsigned char, unsigned int, bool)",
+      "CanTxMessage::~CanTxMessage()",
+      "CanTxMessage::operator[](unsigned int)"
+    ],
+    "scope": "Original engine_controller.cpp owner, static tasks and original Lua integration bring additional live dependencies into link. Ethernet guard retained only for audit. Full runtime not linked."
+  },
+  "engine_lua_fixture": {
+    "runs": 3,
+    "successful_runs": 3,
+    "checks_per_run": 19883,
+    "checks_total": 59649,
+    "lua_calculations_per_run": 4096,
+    "vm_restarts_per_run": 16,
+    "zero_tracked_payload_bytes_after_each_close": true,
+    "scheduled_events_per_run": 512,
+    "max_late_ticks": 6,
+    "max_virtual_lateness_us": 1.5,
+    "watchdog_warning_observed": false,
+    "elf_sha256": "674fe81b37b3e209c7e7900f1a062a6aaf298625daf13cb47d6f56a0c3b99fd1",
+    "image_sha256": "7f7e2e1f6e8e0fdf0d6c47c7824c395c0792fa9a8d05dfdc0cb8ebdabbd86297",
+    "scope": "Reuses R64 bootable Engine fixture (without original engine_controller owner), adds all 31 pinned interpreter objects and actual native allocator. One read-only fixture callback reads original Engine configuration displacement. No original hook registry startup, Lua task, CAN mailbox runtime test, actuator, full engine loop, network or physical board IO."
+  },
+  "source_status_sha256": "acdc9019f6338d63c23a13ebcb7f7d74ab95dd6cb281b455f7a228911174974d",
+  "exact_source_blobs": {
+    "firmware/controllers/lua/luaconf.h": "e437ac4195ed5fa6aa1893c9f8b74ea526ae3f9a",
+    "firmware/controllers/lua/lua.cpp": "ecb2550afe98d6d73a46e3e2b38c55b8fc7d0368",
+    "firmware/controllers/lua/lua_heap.cpp": "fa425dbf415e48b092896fbef1d6c2a9b234d806",
+    "firmware/controllers/lua/lua_can_rx.cpp": "c06de5de2922566ba7ecc1c60512a7e922cbca63",
+    "firmware/controllers/engine_controller.cpp": "61adec3b97a5548b006e78ce25586267d48fd888",
+    "esp32s3/runtime/engine_link_gate/r65_engine_owner.cpp": "32b74ce8cb7086776a065168c15c94f141a1b1bd",
+    "esp32s3/runtime/engine_link_gate/engine_lua_fixture.cpp": "d3829b807250920c99a0f863394a960ee6c57e00",
+    "esp32s3/runtime/engine_link_gate/r65_replay.py": "2e7828b6d8afdc1696899f088a2aaab47b2a5d06",
+    "esp32s3/runtime/engine_link_gate/r65_link.py": "6a208adeba8d4795638c69bff83b03a3d2101a5b",
+    "esp32s3/runtime/engine_link_gate/r65_fixture.py": "3c96ba671c00fdee59eb130a64ec2a6ed5a8de14"
+  }
+}

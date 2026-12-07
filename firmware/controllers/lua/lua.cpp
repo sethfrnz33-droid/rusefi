@@ -259,6 +259,9 @@ static void invokeTick(LuaHandle& ls) {
 	lua_settop(ls, 0);
 }
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) && !defined(LUA_THREAD_STACK_SIZE)
+#define LUA_THREAD_STACK_SIZE 4096
+#endif
 struct LuaThread : ThreadController<LUA_THREAD_STACK_SIZE> {
 	LuaThread() : ThreadController("lua", PRIO_LUA) { }
 
@@ -318,7 +321,11 @@ static bool runOneLua(lua_Alloc alloc, const char* script) {
 
 		engine->outputChannels.luaLastCycleDuration = (getTimeNowNt() - beforeNt);
 		engine->outputChannels.luaInvocationCounter++;
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+		chThdSleepMicroseconds(luaTickPeriodUs);
+#else
 		chThdSleep(TIME_US2I(luaTickPeriodUs));
+#endif
 
 		engine->engineState.luaDigitalState0 = getAuxDigital(0);
 		engine->engineState.luaDigitalState1 = getAuxDigital(1);

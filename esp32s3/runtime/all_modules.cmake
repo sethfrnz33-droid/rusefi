@@ -61,7 +61,7 @@ foreach(subdir controllers util hw_layer init console ext_algo development libfi
 endforeach()
 list(REMOVE_DUPLICATES extra_includes)
 target_include_directories(${module_target} PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${CMAKE_CURRENT_LIST_DIR}/pinned_headers" ${extra_includes}
-    "${F}/libfirmware/can" "${F}/config/boards"
+    "${F}/libfirmware/can" "${F}/config/boards" "${F}/hw_layer/ports"
     "${lua_source_dir}" "${F}/controllers/lua/luaaa" "${F}/ext/magic_enum/include/magic_enum"
     "${pinned_sources}/luaaa" "${pinned_sources}/magic_enum/include/magic_enum" "${F}/hw_layer/ports/esp32s3" "${F}/live_data_generated")
 target_include_directories(${module_target} BEFORE PRIVATE "${CMAKE_CURRENT_LIST_DIR}/main/generated_proteus_f7")

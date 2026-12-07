@@ -35,15 +35,54 @@ struct CanFrameData {
 #endif
 #endif
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+#include "freertos/queue.h"
+#include <atomic>
+template<typename T, size_t N> class NativeLuaMailbox {
+public:
+    NativeLuaMailbox() { queue_ = xQueueCreateStatic(N, sizeof(T), storage_, &state_); if (!queue_) std::abort(); }
+    msg_t post(T value, TickType_t timeout) {
+        if (xPortInIsrContext()) std::abort();
+        return xQueueSend(queue_, &value, timeout) == pdTRUE ? MSG_OK : -1;
+    }
+    msg_t fetch(T* value, TickType_t timeout) {
+        if (xPortInIsrContext()) std::abort();
+        return xQueueReceive(queue_, value, timeout) == pdTRUE ? MSG_OK : -1;
+    }
+private:
+    StaticQueue_t state_{};
+    alignas(T) uint8_t storage_[N * sizeof(T)]{};
+    QueueHandle_t queue_ = nullptr;
+};
+static constexpr msg_t MSG_TIMEOUT = -1;
+static constexpr TickType_t TIME_IMMEDIATE = 0;
+static constexpr TickType_t TIME_INFINITE = portMAX_DELAY;
+#endif
+
 static CanFrameData canFrames[LUA_canFrameCount];
 // CAN frame buffers that are not in use
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+static NativeLuaMailbox<CanFrameData*, LUA_canFrameCount> freeBuffers;
+#else
 static chibios_rt::Mailbox<CanFrameData*, LUA_canFrameCount> freeBuffers;
+#endif
 // CAN frame buffers that are waiting to be processed by the lua thread
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+static NativeLuaMailbox<CanFrameData*, LUA_canFrameCount> filledBuffers;
+#else
 static chibios_rt::Mailbox<CanFrameData*, LUA_canFrameCount> filledBuffers;
+#endif
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+static std::atomic<size_t> dropRxCount{0};
+#else
 static size_t dropRxCount = 0;
+#endif
 
 void processLuaCan(const size_t busIndex, const CANRxFrame& frame) {
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	if (frame.RTR || frame.DLC > sizeof(frame.data8)) { ++dropRxCount; return; }
+#endif
 	auto filter = getFilterForId(busIndex, CAN_ID(frame));
 
 	// Filter the frame if we aren't listening for it
@@ -54,11 +93,15 @@ void processLuaCan(const size_t busIndex, const CANRxFrame& frame) {
 	CanFrameData* frameBuffer;
 	msg_t msg;
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	msg = freeBuffers.fetch(&frameBuffer, TIME_IMMEDIATE);
+#else
 	{
 		// Acquire a buffer under lock
 		chibios_rt::CriticalSectionLocker csl;
 		msg = freeBuffers.fetchI(&frameBuffer);
 	}
+#endif
 
 	if (msg != MSG_OK) {
 		// all buffers are already in use, this frame will be dropped!
@@ -71,11 +114,18 @@ void processLuaCan(const size_t busIndex, const CANRxFrame& frame) {
 	frameBuffer->Frame = frame;
 	frameBuffer->Callback = filter->Callback;
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	if (filledBuffers.post(frameBuffer, TIME_IMMEDIATE) != MSG_OK) {
+		++dropRxCount;
+		if (freeBuffers.post(frameBuffer, TIME_IMMEDIATE) != MSG_OK) std::abort();
+	}
+#else
 	{
 		// Push the frame in to the queue under lock
 		chibios_rt::CriticalSectionLocker csl;
 		filledBuffers.postI(frameBuffer);
 	}
+#endif
 }
 
 // From lapi.c:762 lua_createtable, modified slightly

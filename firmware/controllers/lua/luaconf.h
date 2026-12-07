@@ -319,10 +319,16 @@
 
 #define l_mathop(op)		op##f
 
+#if defined(ESP_PLATFORM)
+// ESP-IDF provides the full C99 float parser without the STM32 size workaround.
+#include <stdlib.h>
+#define lua_str2number(s,p) strtof((s), (p))
+#else
 // defined in Lua.cpp
 float strtof_rusefi(const char*, char**);
 
 #define lua_str2number(s,p)	strtof_rusefi((s), (p))
+#endif
 
 
 /*
@@ -378,8 +384,8 @@ float strtof_rusefi(const char*, char**);
 @@ l_sprintf is equivalent to 'snprintf' or 'sprintf' in C89.
 ** (All uses in Lua have only one format item.)
 */
-#if EFI_UNIT_TEST
-	// Unit tests use normal snprintf
+#if EFI_UNIT_TEST || defined(ESP_PLATFORM)
+	// Unit tests and ESP-IDF use normal snprintf
 	#define l_sprintf(s,sz,f,i)	snprintf(s,sz,f,i)
 #else 
 	// Real FW uses ChibiOS chsnprintf implementation

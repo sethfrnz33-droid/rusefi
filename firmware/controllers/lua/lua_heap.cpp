@@ -7,7 +7,42 @@
 #include "lua.hpp"
 #include "lua_heap.h"
 
-#if EFI_PROD_CODE || EFI_SIMULATOR
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+#include <atomic>
+#include <cstddef>
+#include <cstdlib>
+#include <cstdint>
+
+// Track requested payload sizes independently of Lua's osize type tags.
+// Each state owns its blocks; reset may only run after all states close.
+namespace {
+struct alignas(std::max_align_t) LuaNativeBlock { size_t size; };
+std::atomic<size_t> nativeLuaBytes{0};
+}
+void* luaHeapAlloc(void*, void* ptr, size_t, size_t nsize) {
+    auto* block = ptr ? static_cast<LuaNativeBlock*>(ptr) - 1 : nullptr;
+    const size_t old = block ? block->size : 0;
+    if (!nsize) {
+        if (block) { nativeLuaBytes.fetch_sub(old); std::free(block); }
+        return nullptr;
+    }
+    if (nsize > SIZE_MAX - sizeof(LuaNativeBlock)) return nullptr;
+    auto* next = static_cast<LuaNativeBlock*>(std::realloc(block, sizeof(LuaNativeBlock) + nsize));
+    if (!next) return nsize <= old ? ptr : nullptr;
+    next->size = nsize;
+    if (nsize >= old) nativeLuaBytes.fetch_add(nsize - old);
+    else nativeLuaBytes.fetch_sub(old - nsize);
+    return next + 1;
+}
+size_t luaHeapUsed() { return nativeLuaBytes.load(); }
+void luaHeapReset() {
+    // Do not hide leaked blocks or invalidate live states on the shared heap.
+    if (luaHeapUsed() != 0) std::abort();
+}
+void luaHeapPrintInfo() { efiPrintf("Lua native payload bytes: %u", unsigned(luaHeapUsed())); }
+void luaHeapInit() { addConsoleAction("heapinfo", luaHeapPrintInfo); }
+
+#elif EFI_PROD_CODE || EFI_SIMULATOR
 
 #ifndef MCU_HAS_CCM_RAM
 	#define MCU_HAS_CCM_RAM FALSE

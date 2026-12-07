@@ -78,7 +78,14 @@
 
 #if ! EFI_UNIT_TEST
 #include "init.h"
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+#include "mpu_watchdog.h"
+#include "allsensors.h"
+#include "hardware.h"
+#include <new>
+#else
 #include "mpu_util.h"
+#endif
 #endif /* EFI_UNIT_TEST */
 
 #if !EFI_UNIT_TEST
@@ -86,7 +93,18 @@
 /**
  * Would love to pass reference to configuration object into constructor but C++ does allow attributes after parenthesized initializer
  */
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+// Construct only after the native scheduler clock is initialized.
+alignas(Engine) unsigned char nativeEngineStorage[sizeof(Engine)] asm("___engine");
+void constructNativeEngine() {
+    static bool constructed = false;
+    if (constructed) std::abort();
+    ::new (static_cast<void*>(nativeEngineStorage)) Engine();
+    constructed = true;
+}
+#else
 Engine ___engine CCM_OPTIONAL;
+#endif
 
 #else // EFI_UNIT_TEST
 
@@ -364,7 +382,7 @@ static void setFloat(const char *offsetStr, const char *valueStr) {
 	}
 	if (isOutOfBounds(offset))
 		return;
-	float value = atoff(valueStr);
+	float value = rusefi::stringutil::atoff(valueStr);
 	if (std::isnan(value)) {
 		efiPrintf("invalid value [%s]", valueStr);
 		return;
