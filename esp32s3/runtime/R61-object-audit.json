@@ -1,0 +1,228 @@
+{
+  "revision": "R61",
+  "scope": "Targeted offline Xtensa compilation of four previously failing sources; reused R60 successful objects for a combined relocatable link. Pinned dependency sources recovered to GitHub with exact upstream blob hashes, but not yet transferred to the local compiler container. No complete source replay, final executable engine linkage or emulator execution.",
+  "application_sources": 421,
+  "compiled": 352,
+  "previous_compiled": 348,
+  "recovered_count": 4,
+  "compile_failed_at_last_attempt": 38,
+  "local_missing_inputs": 31,
+  "repository_missing_lua_inputs": 0,
+  "recovered": [
+    "development/perf_trace.cpp",
+    "init/sensor/init_sensors.cpp",
+    "libfirmware/pt2001/src/pt2001.cpp",
+    "libfirmware/sent/src/sent_decoder.cpp"
+  ],
+  "failures": [
+    {
+      "source": "console/binary/signature.cpp",
+      "first_blocker": "#include expects FILENAME"
+    },
+    {
+      "source": "console/binary_mlg_log/binary_mlg_logging.cpp",
+      "first_blocker": "updateTunerStudioState"
+    },
+    {
+      "source": "console/eficonsole.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "console/status_loop.cpp",
+      "first_blocker": "efiPrintfProto"
+    },
+    {
+      "source": "controllers/algo/engine_type_impl.cpp",
+      "first_blocker": "magic_enum.hpp"
+    },
+    {
+      "source": "controllers/can/can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller_misc.cpp",
+      "first_blocker": "incomplete tskTaskControlBlock"
+    },
+    {
+      "source": "controllers/lua/lua.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_class_adapters.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_heap.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_ext.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_registry.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_util.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/modules/ethernet_console/ethernet_console.cpp",
+      "first_blocker": "lwipthread.h"
+    },
+    {
+      "source": "development/hw_layer/poten.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "development/test/test.c",
+      "first_blocker": "rusefi/true_false.h"
+    },
+    {
+      "source": "development/test/testbmk.c",
+      "first_blocker": "rusefi/true_false.h"
+    },
+    {
+      "source": "hw_layer/drivers/adc/ads7128.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/can/can_hw.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "hw_layer/drivers/can/can_msg_tx.cpp",
+      "first_blocker": "MSG_TIMEOUT"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/drv8860.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/l9779.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/mc33810.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/mc33972.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle6240.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle8888.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle9104.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle9201.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/mmc_card.cpp",
+      "first_blocker": "NO_CACHE"
+    },
+    {
+      "source": "hw_layer/smart_gpio.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "main.cpp",
+      "first_blocker": "mpu_util.h"
+    },
+    {
+      "source": "rusefi.cpp",
+      "first_blocker": "memstreams.h"
+    },
+    {
+      "source": "util/datalogging.cpp",
+      "first_blocker": "chmtx.h"
+    },
+    {
+      "source": "util/loggingcentral.cpp",
+      "first_blocker": "loggingPostBuffer declaration"
+    },
+    {
+      "source": "util/os_util.cpp",
+      "first_blocker": "chVTSetI"
+    }
+  ],
+  "missing_in_local_snapshot": [
+    "ext/lua/lapi.c",
+    "ext/lua/lauxlib.c",
+    "ext/lua/lbaselib.c",
+    "ext/lua/lcode.c",
+    "ext/lua/lcorolib.c",
+    "ext/lua/lctype.c",
+    "ext/lua/ldblib.c",
+    "ext/lua/ldebug.c",
+    "ext/lua/ldo.c",
+    "ext/lua/ldump.c",
+    "ext/lua/lfunc.c",
+    "ext/lua/lgc.c",
+    "ext/lua/linit.c",
+    "ext/lua/liolib.c",
+    "ext/lua/llex.c",
+    "ext/lua/lmathlib.c",
+    "ext/lua/lmem.c",
+    "ext/lua/loadlib.c",
+    "ext/lua/lobject.c",
+    "ext/lua/lopcodes.c",
+    "ext/lua/lparser.c",
+    "ext/lua/lstate.c",
+    "ext/lua/lstring.c",
+    "ext/lua/lstrlib.c",
+    "ext/lua/ltable.c",
+    "ext/lua/ltablib.c",
+    "ext/lua/ltm.c",
+    "ext/lua/lundump.c",
+    "ext/lua/lutf8lib.c",
+    "ext/lua/lvm.c",
+    "ext/lua/lzio.c"
+  ],
+  "registered_modules": 47,
+  "standalone_validated": 1,
+  "full_engine_integrated": 0,
+  "pinned_recovery": {
+    "commit": "6e947bdfd428f409cbebef38049c5570424fbf4c",
+    "path": "esp32s3/offline-lab/pinned-sources/manifest.json",
+    "verified_files": 72,
+    "required_lua_c_sources": 31,
+    "lua_application_files": 59,
+    "luaaa_files": 3,
+    "magic_enum_files": 10,
+    "original_gitlinks_unchanged": true,
+    "all_required_lua_sources_present_in_repository": true,
+    "local_transfer": "blocked: local GitHub DNS unavailable; connector cannot transfer a binary archive into compiler container",
+    "cmake_fallback_tested": false
+  },
+  "relocatable_link": {
+    "objects": 352,
+    "returncode": 0,
+    "bytes": 97173916,
+    "sha256": "e9fd122843496522de4c46d709139021dedb423521830604af97df1a7a9fd5d6",
+    "unresolved_strong": 138,
+    "unresolved_weak": 1
+  }
+}

@@ -197,7 +197,7 @@ static void initSensorCli() {
 			return;
 		}
 
-		float value = atoff(valueStr);
+		float value = rusefi::stringutil::atoff(valueStr);
 
 		Sensor::setMockValue(type, value);
 	});

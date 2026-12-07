@@ -4,6 +4,13 @@
 if(NOT RUSEFI_ALL_MODULES AND NOT RUSEFI_FULL_ENGINE_SOURCE_SET)
     return()
 endif()
+set(pinned_sources "${CMAKE_CURRENT_LIST_DIR}/../offline-lab/pinned-sources")
+# Prefer a normal initialized submodule. For offline snapshots, use the exact
+# upstream application files recorded in the pinned-source manifest.
+set(lua_source_dir "${F}/ext/lua")
+if(NOT EXISTS "${lua_source_dir}/lua.h")
+    set(lua_source_dir "${pinned_sources}/lua")
+endif()
 if(RUSEFI_FULL_ENGINE_SOURCE_SET)
     # One integration source set, including the original Engine owner, startup,
     # all selected feature modules, console, Lua interpreter, and native drivers.
@@ -13,8 +20,12 @@ if(RUSEFI_FULL_ENGINE_SOURCE_SET)
     set(ALL_CONTROLLER_SOURCES)
     set(missing_sources)
     foreach(source IN LISTS full_source_paths)
-        list(APPEND ALL_CONTROLLER_SOURCES "${F}/${source}")
-        if(NOT EXISTS "${F}/${source}")
+        set(resolved_source "${F}/${source}")
+        if(source MATCHES "^ext/lua/(.+)$")
+            set(resolved_source "${lua_source_dir}/${CMAKE_MATCH_1}")
+        endif()
+        list(APPEND ALL_CONTROLLER_SOURCES "${resolved_source}")
+        if(NOT EXISTS "${resolved_source}")
             list(APPEND missing_sources "${source}")
         endif()
     endforeach()
@@ -51,14 +62,15 @@ endforeach()
 list(REMOVE_DUPLICATES extra_includes)
 target_include_directories(${module_target} PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${CMAKE_CURRENT_LIST_DIR}/pinned_headers" ${extra_includes}
     "${F}/libfirmware/can" "${F}/config/boards"
-    "${F}/ext/lua" "${F}/controllers/lua/luaaa" "${F}/ext/magic_enum/include/magic_enum" "${F}/hw_layer/ports/esp32s3" "${F}/live_data_generated")
+    "${lua_source_dir}" "${F}/controllers/lua/luaaa" "${F}/ext/magic_enum/include/magic_enum"
+    "${pinned_sources}/luaaa" "${pinned_sources}/magic_enum/include/magic_enum" "${F}/hw_layer/ports/esp32s3" "${F}/live_data_generated")
 target_include_directories(${module_target} BEFORE PRIVATE "${CMAKE_CURRENT_LIST_DIR}/main/generated_proteus_f7")
 target_compile_options(${module_target} PRIVATE
     "$<$<COMPILE_LANGUAGE:CXX>:-include${CMAKE_CURRENT_LIST_DIR}/engine_compile_pch.h>" -fmax-errors=8)
 # Enable optional registered modules together rather than omit blocked modules.
 # Runtime PROD/TS flags remain off; this is explicitly an object-only gate.
 target_compile_definitions(${module_target} PRIVATE
-    RUSEFI_ALL_MODULE_COMPILE_ONLY=1 RUSEFI_ESP32S3_NATIVE_CAN_QUEUE=1 EFI_TOOTH_LOGGER_STATICBUFFER_COUNT=4
+    RUSEFI_ALL_MODULE_COMPILE_ONLY=1 RUSEFI_ESP32S3_NATIVE_CAN_QUEUE=1 EFI_TOOTH_LOGGER_STATICBUFFER_COUNT=4 ENABLE_PERF_TRACE=1
     EFI_ENGINE_CONTROL=1 EFI_SHAFT_POSITION_INPUT=1 EFI_SIGNAL_EXECUTOR_ONE_TIMER=1
     EFI_IDLE_CONTROL=1 EFI_HPFP=1 EFI_ALTERNATOR_CONTROL=1 EFI_HD_ACR=1
     EFI_VVT_PID=1 EFI_BOOST_CONTROL=1 EFI_LAUNCH_CONTROL=1 EFI_LTFT_CONTROL=1
