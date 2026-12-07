@@ -32,10 +32,25 @@ CanWrite::CanWrite()
 
 RUSEFI_STACK_ROOT(CanWrite, ThreadTask);
 void CanWrite::ThreadTask() {
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	// The native RTOS tick is 10ms, longer than a CAN broadcast cycle.
+	// Schedule from the monotonic microsecond clock, never a zero-tick period.
+	constexpr int64_t period = static_cast<int64_t>(1000000.0f / CAN_CYCLE_FREQ);
+	static_assert(period > 0);
+	auto previous = rusefi::esp32s3::nativeMonotonicUs();
+#else
 	constexpr auto period = static_cast<sysinterval_t>(CAN_CYCLE_PERIOD);
 	auto previous = chVTGetSystemTimeX();
+#endif
 	bool first = true;
 	while (!chThdShouldTerminateX()) {
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+		const auto now = rusefi::esp32s3::nativeMonotonicUs();
+		if (first || now - previous >= period) {
+			previous = first ? now : previous + period;
+			first = false;
+			if (now - previous >= period) previous = now;
+#else
 		const auto now = chVTGetSystemTimeX();
 		if (first || chTimeDiffX(previous, now) >= period) {
 			previous = first ? now : chTimeAddX(previous, period);
@@ -44,6 +59,7 @@ void CanWrite::ThreadTask() {
 			if (chTimeDiffX(previous, now) >= period) {
 				previous = now;
 			}
+#endif
 			if (engineConfiguration->canWriteEnabled) {
 				PeriodicTask(getTimeNowNt());
 			}
@@ -58,7 +74,13 @@ void CanWrite::ThreadTask() {
 		if (!progressed) {
 			// New submissions wake us immediately; retry full mailboxes within
 			// 1 ms without allocating a separate thread stack for every bus.
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+			// Bounded native polling: no zero-tick busy spin, no 10ms delay.
+			// This path does not yet provide event-driven sub-tick wakeup.
+			chThdSleepMicroseconds(1000);
+#else
 			CanTxMessage::waitForWork(TIME_MS2I(1));
+#endif
 		}
 	}
 }
