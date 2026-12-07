@@ -1,0 +1,54 @@
+{
+  "revision": "R75",
+  "parent": "b2375a8c50a78e66708d34acd53e69bf11f179f5",
+  "scope": "Two distinct offline ESP-EMU 1.4.0 executions, reusing the exact R74 combined object (419 inputs, including three diagnostic/refusal fixture objects). No fresh complete object build. EFI_PROD_CODE=0, EFI_TUNER_STUDIO=0, storage disabled in config fixture. No physical I/O.",
+  "application_sources": 421,
+  "last_measured_compiled": 410,
+  "last_measured_revision": "R74",
+  "native_support_last_measured": "6/6",
+  "combined_sha256": "1c42560d3d29b1d41d9525f5c3244cacd9a5a0019b12a0eb6fc3dba724d8c775",
+  "exact_tested_blobs": {
+    "esp32s3/runtime/engine_link_gate/r75_startup_owner.cpp": "2a61cf446c3bb2035e2bac4d86f5a31940f0e845",
+    "esp32s3/runtime/engine_link_gate/r75_config_owner.cpp": "2ac9b3a1360f4b7a5439c64aa89dfad5af50cd1a"
+  },
+  "ungarded_startup_closure": {
+    "returncode": 1,
+    "method": "R74 original link with --undefined=_Z22runNativeRusEfiStartupv, CAN/Ethernet guards still present; no startup board/reboot fixture.",
+    "unresolved": [
+      "setup_custom_board_overrides()",
+      "baseMCUInit()",
+      "nativeLogCommandReboot()",
+      "rebootNow"
+    ],
+    "command_sha256": "70872b7d6f38c5160751d0f2776142cd35cae679988bb0df93bd6191f440751b",
+    "log_sha256": "d7939969ee62e3fcd91dabd6611e777d0464b9af5db0bc39fd1db7730d4336c7"
+  },
+  "startup_boundary": {
+    "compile_returncode": 0,
+    "link_returncode": 0,
+    "owner_object_sha256": "1df8466e235712ead8473504e7c60ed764ee5cde6c678757ba67006cb1be0e8b",
+    "compile_log_sha256": "1c171f13e94baac0ddc90e95b8d80d250b92d106b61dc62d3b66035ba4875dc1",
+    "command_sha256": "bdd2e9078694e4444bef470f5fd40198a953e7f5bd1c40d4033cf3c7c65edd48",
+    "link_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "elf_sha256": "a090c93aa370dc5a17bc8ca5f2ffbe268cf5f3560f77ece4ac164213a5e674de",
+    "app_bin_sha256": "527ba750a456c9f5ab7b26f7f1a915af043b3715d373666fce0fd49bb1124c89",
+    "image_sha256": "3f17b35e3a2fd5b2b541827aa7d88355e17f0f3dae6a1bdef00bd2bf83af50e8",
+    "uart_log_sha256": "431f21745fbd01f4095f5743da201253325c74f59f175db644457bf3f50dc567",
+    "result": "Expected refusal followed by abort observed; not process exit-status evidence. Original runNativeRusEfiStartup -> runRusEfi -> initHardwareNoConfig -> engineModules.apply_all -> EthernetConsoleModule::initNoConfiguration refusal. Backtrace addresses decoded against exact ELF. No loadConfiguration reached in this continuous startup.",
+    "reboot_fixture": "Both missing reboot services refuse; no first-fault persistence or reboot behavior validated."
+  },
+  "configuration_stage": {
+    "compile_returncode": 0,
+    "link_returncode": 0,
+    "owner_object_sha256": "3872a7640bf82df79c80d28ed6efb6dfe35244aa2224ffe5f8d6d35969e729ff",
+    "compile_log_sha256": "1c171f13e94baac0ddc90e95b8d80d250b92d106b61dc62d3b66035ba4875dc1",
+    "command_sha256": "ea7d6ed2dfe51fb56317515b5b06fc3e933ad18b3be91e89a83c5c9f0ad4787a",
+    "link_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "elf_sha256": "f6fc1dd5d565864e9700c9f3f13fb2ff005b7a6f1eb4b68969a0916a6e015d20",
+    "app_bin_sha256": "0fb03bd52a2b174eab6a64f207b9a0e9da6c51682e46e388e3fd5d90a44e289e",
+    "image_sha256": "d555f6888186c62d9940f558709d8c3dda6605c097ba79b0cd7a3ad4fe830887",
+    "uart_log_sha256": "ecd17e1404b467ecd618d6f0f7350c2fba2604b3e143e1e861b6890f785b1754",
+    "result": "PASS marker observed; UART capture ends mid-suffix due to --exit-on. Original loadConfiguration, loadExtraPages and validateConfigOnStartUpOrBurn executed on actual Engine. Verified default engine type, positive injector flow, valid trigger shape, no firmware error, second VE and ignition table equality, extra-page addresses and sizes. No production storage or hardware validation."
+  },
+  "limitations": "No production code modified and no new driver completion claimed. The two owners are separate no-I/O fixtures, not one end-to-end boot. Original module startup stops at Ethernet. Eleven application compilation failures, CAN board mapping/ownership, physical I/O, actual persistent reboot record, storage and TS remain unresolved. Prior SDK archive/preflight limitations remain."
+}

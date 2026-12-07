@@ -1,0 +1,20 @@
+R75 selected emulator UART lines (ANSI colors removed).
+Original startup boundary image:
+I (190) startup-gate: ORIGINAL STARTUP ENTER
+I (190) startup-gate: OFFLINE BOARD CALLBACK | no physical mapping
+I (190) startup-gate: MCU FOUNDATION READY | IDF initialized
+initHardware()
+E (190) engine-link: Ethernet/TunerStudio integration unavailable; refusing module startup
+abort() was called at PC 0x4205b137 on core 1
+
+Decoded backtrace:
+0x4205b137 EthernetConsoleModule::initNoConfiguration() [ethernet_unavailable.cpp:10]
+0x420590ef runRusEfi() [rusefi.cpp:286; module apply_all]
+0x42058f83 runNativeRusEfiStartup() [main.cpp:75]
+0x42002a57 startupTask(void*) [r75_startup_owner.cpp:39]
+
+Separate RAM-only configuration image:
+I (186) config-gate: ORIGINAL LOAD CONFIGURATION ENTER
+I (196) config-gate: ORIGINAL DEFAULTS AND EXTRA PAGES PASS
+I (196) config-gate: ORIGINAL CONFIG VALIDATION PASS | RAM only; no hardware/mo
+[Capture ends mid-suffix at emulator exit marker.]
