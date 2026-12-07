@@ -66,10 +66,10 @@ def main():
     # A synchronized final RPM and a PASS marker do not erase a tooth error.
     # Keep historical sweep expectations separate from clean running scenarios.
     if a.mode in ('trigger','load'):
-        tooth_errors = [line for line in uart.splitlines() if re.search(r'\bC9007\b', line)]
+        tooth_errors = [line for line in uart.splitlines() if re.search(r'\bC(?:900[0-9]|901[12])\b', line)]
         if tooth_errors:
             (out/'timing-failure.json').write_text(json.dumps(dict(mode=a.mode, passed=False, tooth_errors=tooth_errors, elf_sha256=sha(elf), image_sha256=sha(merged), uart_sha256=sha(out/'emu.log')), indent=2)+'\n')
-            raise RuntimeError('Unexpected tooth timing diagnostic C9007 during running regression')
+            raise RuntimeError('Unexpected trigger/scheduler diagnostic during running regression')
     result=dict(mode=a.mode,application=len(manifest),native=len(rows)-len(manifest),marker=marker,elf_sha256=sha(elf),image_sha256=sha(merged),uart_sha256=sha(out/'emu.log'),scope='Offline no-I/O fixture; not production')
     (out/'result.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result,indent=2))
 
