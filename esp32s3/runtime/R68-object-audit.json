@@ -1,0 +1,90 @@
+{
+  "revision": "R68",
+  "scope": "Native software engine watchdog and SDK task-watchdog user; real ESP-IDF 5.3.1 build and emulator test. No physical IWDG or original complete startup, no ECU I/O. Full current branch source synchronization remains blocked by offline network access.",
+  "application_sources": 421,
+  "last_verified_full_application_audit": "R65",
+  "compiled": 396,
+  "compile_failed_at_last_attempt": 25,
+  "registered_modules": 47,
+  "full_engine_integrated": 0,
+  "full_application_replayed": false,
+  "last_verified_full_link_errors": 12,
+  "previous_probed_link_symbols": [
+    "chVTObjectInit(virtual_timer_t*)",
+    "chVTSetAny(virtual_timer_t*, unsigned long, void (*)(void*, void*), void*)",
+    "getSecondsSinceChannelsRequest()",
+    "CanTxMessage::setDlc(unsigned char)",
+    "CanTxMessage::CanTxMessage(CanCategory, unsigned long, unsigned char, unsigned int, bool)",
+    "CanTxMessage::~CanTxMessage()",
+    "CanTxMessage::operator[](unsigned int)"
+  ],
+  "additional_probed_link_symbols": [
+    "tryResetWatchdog()"
+  ],
+  "unverified_remaining_r65_link_symbols": [
+    "setCanBaud(unsigned int, int)",
+    "stopCanPins()",
+    "startCanPins()",
+    "setCanListenMode(unsigned int, bool)"
+  ],
+  "full_engine_link_rerun": false,
+  "tests": {
+    "normal_runs": 3,
+    "normal_pass": 3,
+    "service_calls_per_normal_run": 49,
+    "normal_service_window_ms": 3200,
+    "fault_injection_runs": 2,
+    "expected_expiry_observed": 2,
+    "software_deadline_ms": 500,
+    "normal_reset_interval_ms": 100,
+    "supervisor_poll_period_ms": 10,
+    "extended_timeout_test_ms": 5000,
+    "extended_timeout_gap_test_ms": 800,
+    "normal_idle_watchdog_subscription_check": "ESP_OK for both CPU idle tasks",
+    "faults": [
+      {
+        "name": "Stopped service",
+        "observed_log_expiry_after_ms": 500,
+        "abort_observed": true
+      },
+      {
+        "name": "Reset interval 1000ms exceeds 500ms deadline despite repeated service calls",
+        "observed_log_expiry_after_ms": 500,
+        "abort_observed": true
+      }
+    ],
+    "normal_image_sha256": "913d9387fb4982c671b2bc452d5758aeefab075b4bf27b6b21fadf1775134442",
+    "expiry_image_sha256": [
+      "ad22d39a23a90ff7d4d43faaa47aeab8eb8325649c6c6a5702cd01a482787e6c",
+      "3ccb22600517f46611902158fab13be3ccdf114445301b481c24dbf5f2cf0432"
+    ],
+    "elf_sha256": [
+      "dd3d6cdd6882ea4ab9230cfd9b04e02694bbad0d2549fa1c7b6f7a12bc482410",
+      "14989d0a7f23eba5007ed57310c9f7feaec34ec3a9bbe97ed599c4d030ae9706",
+      "450b4af26a5b626ee3328c334a258a526210cb36237d91ed0bc766322de2f316"
+    ],
+    "normal_log_sha256_each": "0f6bc7618f356286822f9303f139b8d43bbbac709b912ec69430f8a752310728",
+    "fault_log_sha256": [
+      "cbc9438a51588f8179b8597f48deccffaa6701c143bc8a1d3246abae5b65c5c6",
+      "fb4745a8337e2f04e41e1cff3c92b42a649ff04bdbcb065929a81cf4b524fc31"
+    ]
+  },
+  "exact_local_source_blobs": {
+    "firmware/hw_layer/ports/esp32s3/native_engine_watchdog.cpp": "9ea41b87010d0e192318032a74f7014e8fac881c",
+    "esp32s3/runtime/watchdog_probe/main.cpp": "4943b972ead937ba68c9bdfa631660241c107c91",
+    "esp32s3/runtime/watchdog_probe/build_probe.py": "d3caa7229058dde7f1e47ffc63bf226a37cd79fe"
+  },
+  "source_sync": {
+    "uploaded_source_base": "5ea075b32b9f5c20c196d4967c196fa94367b4c9",
+    "comparison_head": "6cabe8940070a22920b660b21cb97aaaffeedd0b",
+    "changed_paths": 197,
+    "added": 172,
+    "modified": 25,
+    "removed": 0,
+    "scope": "GitHub compare metadata for R67 relative to uploaded snapshot base. Updated archive must include all R68 changes as well; old snapshot may differ from its recorded HEAD. Existing pinned submodules must be preserved."
+  },
+  "limitations": [
+    "SDK task watchdog settings unchanged, including existing five-second timeout. Software supervisor depends on SDK timer task scheduling and its mutex; it is not independent hardware IWDG and cannot guarantee expiry timing under a stalled scheduler. No real WDT reset-cycle completion, hardware safety behavior, or 5s/7s flash/MFS load tested.",
+    "Service requires task context and explicit start before original slow loop. R65 original startup remains blocked. Full CMake registration not executed; no final linkage count claimed. Original startup has HAL_USE_WDG guard that needs validation in native configuration."
+  ]
+}

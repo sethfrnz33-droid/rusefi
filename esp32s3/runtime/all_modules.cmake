@@ -95,7 +95,8 @@ if(RUSEFI_FULL_ENGINE_SOURCE_SET)
         "${F}/hw_layer/ports/esp32s3/native_thread_runtime.cpp"
         "${F}/hw_layer/ports/esp32s3/native_scheduler_bridge.cpp"
         "${F}/hw_layer/ports/esp32s3/native_virtual_timer.cpp"
-        "${F}/hw_layer/ports/esp32s3/native_ts_activity.cpp")
+        "${F}/hw_layer/ports/esp32s3/native_ts_activity.cpp"
+        "${F}/hw_layer/ports/esp32s3/native_engine_watchdog.cpp")
     target_include_directories(${module_target} PRIVATE
         "${F}/libfirmware/pt2001/include" "${F}/libfirmware/pt2001/project/rusefi/sample_code"
         "${F}/libfirmware/sent/include")
