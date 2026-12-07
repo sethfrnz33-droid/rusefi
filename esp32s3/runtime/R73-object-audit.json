@@ -1,0 +1,80 @@
+{
+  "revision": "R73",
+  "parent": "d434a6ef1a8b709d61ca2dfd80bb14243b27f644",
+  "scope": "Incremental full CMake object build in offline ESP-IDF 5.3.1, EFI_PROD_CODE=0 and EFI_TUNER_STUDIO=0. No production or physical CAN tests.",
+  "application_sources": 421,
+  "compiled": 410,
+  "compile_failed": 11,
+  "native_support_compiled": 6,
+  "native_support_total": 6,
+  "previous": {
+    "revision": "R72",
+    "compiled": 409,
+    "total": 421
+  },
+  "failed_objects_present": 0,
+  "recovered": [
+    "hw_layer/drivers/can/can_hw.cpp"
+  ],
+  "failures": [
+    "controllers/modules/ethernet_console/ethernet_console.cpp",
+    "hw_layer/drivers/adc/ads7128.cpp",
+    "hw_layer/drivers/gpio/drv8860.cpp",
+    "hw_layer/drivers/gpio/l9779.cpp",
+    "hw_layer/drivers/gpio/mc33810.cpp",
+    "hw_layer/drivers/gpio/mc33972.cpp",
+    "hw_layer/drivers/gpio/tle6240.cpp",
+    "hw_layer/drivers/gpio/tle8888.cpp",
+    "hw_layer/drivers/gpio/tle9104.cpp",
+    "hw_layer/drivers/gpio/tle9201.cpp",
+    "hw_layer/smart_gpio.cpp"
+  ],
+  "build": {
+    "returncode": 1,
+    "failed_ninja_outputs": 11,
+    "log_sha256": "1c4c960e2ca2171c57c012b08d36dffbaf708296701892b873dda9d070b3e0c9",
+    "compile_database_sha256": "e747a6a8cc3faf691eca4da306f205da25c73e9ceaa82d87c9e7bd65e3961907",
+    "manifest_matched": 421,
+    "compile_entries": 427
+  },
+  "exact_tested_blobs": {
+    "firmware/hw_layer/drivers/can/can_hw.cpp": "a2840cd39e8f5a86d4fbae9e4b732488c7245454",
+    "firmware/hw_layer/ports/esp32s3/native_can_lifecycle.h": "146a7efafd8438e00b2155d9e097c89d872c3f2e",
+    "firmware/hw_layer/ports/esp32s3/native_can_twai.cpp": "9feab2b7afad7ab8979612239fb4ddd00943fe05",
+    "esp32s3/runtime/all_modules.cmake": "620b0be44a2f01b89481389463a779b74b2178c4"
+  },
+  "objects": {
+    "can_hw": "484d39e2b221fc14a52f56e31b717bc60dd75a6d39e9268387d43bcf169f43f3",
+    "native_can_twai": "d3160e2c3e6ea35aa4c0bc9ac21785af59992da7dbbfb4d67377a00303794fd9"
+  },
+  "can_pair_link": {
+    "returncode": 0,
+    "inputs": 2,
+    "sha256": "aa3e8e91e54157c9a56353d4f2807931c4e9aec410ea9c2373d5bcb0e3a3ec9b",
+    "defined": [
+      "setCanBaud(unsigned int, int)",
+      "setCanListenMode(unsigned int, bool)",
+      "startCanPins()",
+      "stopCanPins()",
+      "canTransmit",
+      "canReceiveTimeout"
+    ],
+    "unresolved_board": [
+      "nativeCanBoardPins(NativeCanBoardPins&)",
+      "nativeCanStopChangedPins()",
+      "nativeCanStartChangedPins()"
+    ],
+    "sdk_api_references": [
+      "twai_driver_install_v2",
+      "twai_driver_uninstall_v2",
+      "twai_get_status_info_v2",
+      "twai_initiate_recovery_v2",
+      "twai_receive_v2",
+      "twai_start_v2",
+      "twai_stop_v2",
+      "twai_transmit_v2"
+    ]
+  },
+  "checks": "Ten compile-time assertions passed: nine exact nominal rates using an 80 MHz APB clock and invalid enum rejection. Not measured bus timing.",
+  "limitations": "One native S3 TWAI controller; no physical mapping assumed, no actual board pin ownership implementation, lifecycle serialization is a required caller contract and not yet integrated; diagnostics/restart concurrency, actual frame exchange, bus recovery and runtime behavior remain untested. SDK success means mailbox acceptance, not ACK. No complete ELF, no new emulator run, no hardware flashing. Prior offline Python preflight bypass remains."
+}

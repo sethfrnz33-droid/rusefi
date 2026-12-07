@@ -21,7 +21,13 @@
 #include "can_startup.h"
 #include "can_msg_tx.h"
 #include "string.h"
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+#include "native_can_lifecycle.h"
+#include "pin_repository.h"
+#else
 #include "mpu_util.h"
+#endif
+#include "loggingcentral.h"
 
 static bool isCanEnabled = false;
 
@@ -38,7 +44,7 @@ CanSniffer canSniffer(SDU[1]);
 
 extern const CANConfig *findCanConfig(can_baudrate_e rate);
 
-#else // not EFI_PROD_CODE
+#elif !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) // simulator only
 // Nothing to actually set for the simulator's CAN config.
 // It's impossible to set CAN bitrate from userspace, so we can't set it.
 static const CANConfig canConfig_dummy;
@@ -107,7 +113,7 @@ public:
 private:
 	const size_t m_index;
 	CANRxFrame m_buffer;
-	CANDriver* m_device;
+	CANDriver* m_device = nullptr;
 };
 
 RUSEFI_STACK_ROOT(CanRead, ThreadTask);
@@ -119,7 +125,7 @@ CCM_OPTIONAL static CanRead canRead[EFI_CAN_BUS_COUNT] = { CanRead(0), CanRead(1
 	};
 static CanWrite canWrite CCM_OPTIONAL;
 
-#if EFI_PROD_CODE
+#if EFI_PROD_CODE || defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
 static CANDriver* getCanDevice(size_t index)
 {
 	switch (index) {
@@ -185,6 +191,11 @@ static bool getCanListenOnly(size_t index) {
 
 // Last rate actually applied, so a listen-mode toggle preserves a runtime baud change
 static can_baudrate_e currentBaudRate[EFI_CAN_BUS_COUNT] = {};
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+// Retain the assigned controller even after a failed restart. Never infer
+// ownership from changed tune pins, or accidentally restart another bus.
+static CANDriver* nativeAssignedDevices[EFI_CAN_BUS_COUNT] = {};
+#endif
 
 int txErrorCount[EFI_CAN_BUS_COUNT] = {};
 
@@ -228,6 +239,9 @@ void setCanType(int type) {
 }
 
 void stopCanPins() {
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	nativeCanStopChangedPins();
+#else
 	efiSetPadUnusedIfConfigurationChanged(canTxPin);
 	efiSetPadUnusedIfConfigurationChanged(canRxPin);
 #if !SKIP_CAN2_INIT
@@ -238,6 +252,7 @@ void stopCanPins() {
 	efiSetPadUnusedIfConfigurationChanged(can3TxPin);
 	efiSetPadUnusedIfConfigurationChanged(can3RxPin);
 #endif
+#endif
 }
 
 // at the moment we support only very limited runtime configuration change, still not supporting online CAN toggle
@@ -247,6 +262,9 @@ void startCanPins() {
 		return;
 	}
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	nativeCanStartChangedPins();
+#else
 	// Validate pins
 	if (!isValidCanTxPin(engineConfiguration->canTxPin)) {
 		if (!isBrainPinValid(engineConfiguration->canTxPin)) {
@@ -280,8 +298,10 @@ void startCanPins() {
 	efiSetPadModeIfConfigurationChanged("CAN3 RX", can3RxPin, PAL_MODE_ALTERNATE(EFI_CAN3_RX_AF));
 #endif // EFI_CAN_BUS_COUNT >= 3
 #endif // EFI_PROD_CODE
+#endif
 }
 
+#if !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
 // Move to port CAN helpers file
 static void applyListenOnly(CANConfig* canConfig, bool isListenOnly) {
 #if defined(STM32F4XX) || defined(STM32F7XX)
@@ -300,6 +320,8 @@ static void applyListenOnly(CANConfig* canConfig, bool isListenOnly) {
 #endif
 }
 
+#endif
+
 struct CanStartupOperations {
 	CANDriver* getDevice(size_t index) {
 		return getCanDevice(index);
@@ -310,6 +332,14 @@ struct CanStartupOperations {
 	}
 
 	void configureDevice(size_t index, CANDriver* device) {
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+		currentBaudRate[index] = getDefaultCanBaudRate(index);
+		if (!nativeCanStart(device, currentBaudRate[index], getCanListenOnly(index))) {
+			criticalError("CAN%d transport startup failed", index + 1);
+			std::abort(); // do not publish a failed transport even if criticalError returns
+		}
+		nativeAssignedDevices[index] = device;
+#else
 		// The CAN driver saves a pointer to this local config, but only reads
 		// it during canStart().
 		CANConfig canConfig;
@@ -317,6 +347,7 @@ struct CanStartupOperations {
 		memcpy(&canConfig, findCanConfig(currentBaudRate[index]), sizeof(canConfig));
 		applyListenOnly(&canConfig, getCanListenOnly(index));
 		canStart(device, &canConfig);
+#endif
 		CanTxMessage::setDevice(index, device);
 	}
 
@@ -350,7 +381,11 @@ bool getIsCanEnabled(void) {
 
 // Stop, reconfigure and restart one CAN peripheral; shared by setCanBaud and setCanListenMode
 static int restartCanBus(size_t index, can_baudrate_e rate) {
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	auto device = nativeAssignedDevices[index];
+#else
 	auto device = getCanDevice(index);
+#endif
 	if (device == nullptr)
 		return -2;
 
@@ -362,11 +397,22 @@ static int restartCanBus(size_t index, can_baudrate_e rate) {
 	CanTxMessage::removeDevice(index);
 
 	// Actually stop HW
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	if (!nativeCanStop(device)) {
+		return -4; // reader stopped, queue detached; never resume on failure
+	}
+#else
 	canStop(device);
+#endif
 
 	// Give some time for HW to stop
 	chThdSleepMilliseconds(1);
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+	if (!nativeCanStart(device, rate, getCanListenOnly(index))) {
+		return -4;
+	}
+#else
 	// Get config for new baudrate
 	CANConfig canConfig;
 	memcpy(&canConfig, findCanConfig(rate), sizeof(canConfig));
@@ -374,9 +420,11 @@ static int restartCanBus(size_t index, can_baudrate_e rate) {
 
 	// Start HW
 	canStart(device, &canConfig);
+#endif
 
 	// Plumb CAN devices to tx system
 	CanTxMessage::setDevice(index, device);
+	canRead[index].setDevice(device);
 
 	// Start listener
 	if (engineConfiguration->canReadEnabled) {
