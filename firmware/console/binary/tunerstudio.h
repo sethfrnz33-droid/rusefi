@@ -58,11 +58,14 @@ void requestBurn();
 // Lua script might want to know how long since last TS request to see if unit is being actively monitored
 int getSecondsSinceChannelsRequest();
 
+#if EFI_TUNER_STUDIO || EFI_FILE_LOGGING
+// Both binary telemetry and SD logging consume the same live state snapshot.
+void updateTunerStudioState();
+#endif
+
 #if EFI_TUNER_STUDIO
 #include "thread_controller.h"
 #include "thread_priority.h"
-
-void updateTunerStudioState();
 
 bool isTuningVeNow();
 #if EFI_UNIT_TEST

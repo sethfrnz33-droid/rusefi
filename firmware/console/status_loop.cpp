@@ -26,6 +26,7 @@
 
 #include "pch.h"
 #include "status_loop.h"
+#include "loggingcentral.h"
 #include "electronic_throttle.h"
 
 #if EFI_LOGIC_ANALYZER
@@ -316,7 +317,7 @@ static CommunicationBlinkingTask communicationsBlinkingTask;
 #endif /* EFI_PROD_CODE */
 
 
-#if EFI_TUNER_STUDIO
+#if EFI_TUNER_STUDIO || EFI_FILE_LOGGING
 
 /**
  * This is useful if we are changing engine mode dynamically
@@ -740,7 +741,10 @@ void updateTunerStudioState() {
 
 	tsOutputChannels->hasCriticalError = hasFirmwareError() || hasConfigError() || engine->engineState.warnings.hasWarningMessage();
 	tsOutputChannels->hasFaultReportFile = hasErrorReportFile();
-	tsOutputChannels->triggerPageRefreshFlag = needToTriggerTsRefresh() ||
+	tsOutputChannels->triggerPageRefreshFlag =
+#if EFI_TUNER_STUDIO
+		needToTriggerTsRefresh() ||
+#endif
 #if EFI_LTFT_CONTROL
 		ltftNeedVeRefresh() ||
 #endif
@@ -790,7 +794,7 @@ void updateTunerStudioState() {
 	}
 }
 
-#endif /* EFI_TUNER_STUDIO */
+#endif /* EFI_TUNER_STUDIO || EFI_FILE_LOGGING */
 
 // Invoked from runRusEfi() BEFORE loadConfiguration() so that the LED blinks even if
 // config load/validation fails: nothing reachable from here may read engineConfiguration

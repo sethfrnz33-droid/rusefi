@@ -31,12 +31,13 @@
 
 #include "pch.h"
 
-#if ! EFI_UNIT_TEST
+#include "datalogging.h"
 
+#if !EFI_UNIT_TEST && !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
 #include "chmtx.h"
 #include "memstreams.h"
 #include "console_io.h"
-#endif // EFI_UNIT_TEST
+#endif
 
 /**
  * @returns true if data does not fit into this buffer
@@ -80,17 +81,23 @@ void Logging::appendPrintf(const char *fmt, ...) {
 	efiAssertVoid(ObdCode::CUSTOM_APPEND_STACK, hasLotsOfRemainingStack(), "lowstck#4");
 
 	size_t available = remainingSize();
+	if (available == 0) {
+		return;
+	}
 
 	va_list ap;
 	va_start(ap, fmt);
-	size_t written = chvsnprintf(linePointer, available, fmt, ap);
+	const int written = chvsnprintf(linePointer, available, fmt, ap);
 	va_end(ap);
 
-	// chvnsprintf returns how many bytes WOULD HAVE been written if it fit,
-	// so clip it to the available space if necessary
-	linePointer += (written > available) ? available : written;
-	// ensure buffer is always null terminated
-	buffer[bufferSize - 1] = '\0';
+	// snprintf reports the untruncated length, excluding the terminator.
+	// On an encoding failure preserve the previous valid prefix.
+	if (written < 0) {
+		*linePointer = '\0';
+		return;
+	}
+	linePointer += std::min(static_cast<size_t>(written), available - 1);
+	*linePointer = '\0';
 }
 
 void Logging::appendFloat(float value, int precision) {

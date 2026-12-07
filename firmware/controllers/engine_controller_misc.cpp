@@ -7,12 +7,15 @@
 
 #include "pch.h"
 
+#if !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+// ChibiOS-only TCB extension. Native ESP-IDF tasks have an opaque TCB.
 static uint8_t nextThreadId = 0;
 void threadInitHook(void* vtp) {
 	// No lock required, this is already under lock
 	auto tp = reinterpret_cast<thread_t*>(vtp);
 	tp->threadId = ++nextThreadId;
 }
+#endif
 
 #if ENABLE_PERF_TRACE
 void irqEnterHook() {

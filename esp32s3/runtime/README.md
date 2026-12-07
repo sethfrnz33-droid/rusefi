@@ -300,3 +300,13 @@ Reproduce the complete build in a fresh directory:
     ninja -C build-full -j 8 -k 0 rusefi_full_engine_objects > full-compile.log 2>&1
     python3 engine_link_gate/cmake_engine_link.py --build build-full --build-log full-compile.log --sdk-build /path/to/compatible/vt-build --sdk-target rusefi_virtual_timer_probe.elf --output link-report
 Use the restored pinned dependencies and identical SDK config, never stale object files. No hardware flashing or GitHub Actions. The original main.cpp/rusefi.cpp, 23 failed sources, actual CAN transport/config lifecycle, Ethernet/TunerStudio and integrated module startup remain outstanding. Next focus is those real platform services and original startup rather than more standalone probe counts.
+
+## R70 — shared SD telemetry and native logging compilation
+
+The full CMake target now has 403/421 application objects (95.72%) and 5/5 native support objects. The full target was built in the restored SDK; edits during the initial pass were reconciled by a subsequent incremental Ninja build with 18 actual failures and no stale objects at failed paths. The R69 CAN writer source was synchronized to its exact Git blob before the final rebuild. See R70-object-audit.json for scope, source hashes, logs, and remaining blockers. This is compilation evidence only, not a new ELF link or startup.
+
+Recovered the generated signature source (prior pass), binary MLG logger and shared live channel collector, native thread-hook compatibility, and buffered logging. SD logging now compiles the actual live state collector even with TS disabled; only the TS-specific refresh query is conditional. The legacy ChibiOS TCB extension is not applied to opaque native FreeRTOS tasks; native profiling hooks are not wired by this change. Corrected the appendPrintf cursor to preserve the terminating byte on truncation and handle negative formatting returns. The actual datalogging.cpp passed a host ASan/UBSan regression; reproduce from repository root:
+
+    g++ -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer -Iesp32s3/runtime/datalogging_host_test -Ifirmware/util firmware/util/datalogging.cpp esp32s3/runtime/datalogging_host_test/test.cpp -o /tmp/rusefi-datalogging-test && /tmp/rusefi-datalogging-test
+
+No physical I/O, native logging queue, SD storage or TunerStudio transport is implied by these results. Next link results must be measured anew; CAN lifecycle, Ethernet, original startup and remaining HAL dependencies still block the full port.

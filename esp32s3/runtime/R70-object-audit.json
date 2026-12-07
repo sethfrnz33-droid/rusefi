@@ -1,0 +1,85 @@
+{
+  "revision": "R70",
+  "parent": "4a7b0e30c060ce83d36173a32c8c979eaca702a1",
+  "scope": "Full 421-source CMake object target plus five native support sources; offline EFI_PROD_CODE=0 and EFI_TUNER_STUDIO=0. Initial complete build from restored archive and R68 overlay with signature correction; sources edited while initial build running, then R69 CAN writer restored to exact committed blob and incremental Ninja rerun completed with updated dependencies. This is a final reconciled object inventory, not a clean build of the final tree or engine execution.",
+  "application_sources": 421,
+  "compiled": 403,
+  "compile_failed": 18,
+  "native_support_compiled": 5,
+  "native_support_total": 5,
+  "missing_inputs": 0,
+  "failed_objects_present": 0,
+  "previous_full_audit": {
+    "revision": "R69",
+    "compiled": 398,
+    "total": 421
+  },
+  "recovered_since_R69": [
+    "console/binary/signature.cpp",
+    "console/binary_mlg_log/binary_mlg_logging.cpp",
+    "console/status_loop.cpp",
+    "controllers/engine_controller_misc.cpp",
+    "util/datalogging.cpp"
+  ],
+  "failures": [
+    "console/eficonsole.cpp",
+    "controllers/modules/ethernet_console/ethernet_console.cpp",
+    "development/hw_layer/poten.cpp",
+    "hw_layer/drivers/adc/ads7128.cpp",
+    "hw_layer/drivers/can/can_hw.cpp",
+    "hw_layer/drivers/gpio/drv8860.cpp",
+    "hw_layer/drivers/gpio/l9779.cpp",
+    "hw_layer/drivers/gpio/mc33810.cpp",
+    "hw_layer/drivers/gpio/mc33972.cpp",
+    "hw_layer/drivers/gpio/tle6240.cpp",
+    "hw_layer/drivers/gpio/tle8888.cpp",
+    "hw_layer/drivers/gpio/tle9104.cpp",
+    "hw_layer/drivers/gpio/tle9201.cpp",
+    "hw_layer/mmc_card.cpp",
+    "hw_layer/smart_gpio.cpp",
+    "main.cpp",
+    "rusefi.cpp",
+    "util/loggingcentral.cpp"
+  ],
+  "initial_build": {
+    "returncode": 1,
+    "log_sha256": "92e0000aedc063a916401e422a7cb94b10bf43a2d4d8b6efff158a367e9a5f27",
+    "note": "Intermediate source changes occurred during this build; do not treat this log as an immutable baseline."
+  },
+  "final_incremental_build": {
+    "returncode": 1,
+    "log_sha256": "d26200e3da7c5941bc12e42ad11322a175ce7b14ad4c7726bc4d77f11c23e672",
+    "compile_database_sha256": "f43055b0f4049253bfdfff0309d884f501b9807c9b99d755012fdfddd90d7c69",
+    "sdkconfig_header_sha256": "6eba9da183c1d20830915a4216ed744141dab499279a14b31865df3f8fa3c8c1",
+    "can_writer_blob": "6e2732e67ad35f4ba0132072ac645a0559b6953d"
+  },
+  "exact_tested_source_blobs": {
+    "firmware/util/datalogging.cpp": "efc4590fb6d052aaff388e505eaf13a80e212493",
+    "firmware/controllers/engine_controller_misc.cpp": "7febe836d33a0e32af2cdf67648049b5a5697e0f",
+    "firmware/console/binary/tunerstudio.h": "b47ce585b7522d3566e37cbed907ac0f0c42fdf5",
+    "firmware/console/status_loop.cpp": "acaddef42d91e8ea27e97fa8eab52d23a82bb995"
+  },
+  "targeted_xtensa_builds": {
+    "returncodes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "objects": {
+      "binary_mlg_logging.cpp": "b598ac7ea3ccc4bb9e47c148a3328603d25a3bbacde07a8cca46b5b64d713887",
+      "datalogging.cpp": "7aad3fc4414d472817f7eda81b10e5933f7b5055683a53c4928325a01b7c046f",
+      "engine_controller_misc.cpp": "fe9459b4850e848209ca445d2524a4bc6f3aa335ac4332ee33e506b7ae450c60",
+      "status_loop.cpp": "7ebc117eda68fe93a8a3976761f3384720954c8bddc4be3b55017b545b3a3977"
+    },
+    "nm": "status_loop.cpp defines updateTunerStudioState(); binary_mlg_logging.cpp references it."
+  },
+  "host_regression": {
+    "returncode": 0,
+    "compiler_flags": "-std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer",
+    "scope": "Actual datalogging.cpp with minimal host pch fixture and host vsnprintf. Does not test target stack or native runtime.",
+    "output": "PASS: exact-fit, truncation, repeated append, reset, guards, encoding failure",
+    "log_sha256": "2f0d98a8766df42faf9948a9643425b74930275117b59f842f89a0859dd2e2b3"
+  },
+  "limitations": "No final executable link or emulator run in this pass. Previous five-symbol link result is stale; new live dependencies may appear. ChibiOS-specific threadInitHook excluded for native target; no new native profiling hooks wired. Actual TS transport, SD storage, physical CAN and startup remain outstanding. Restored SDK has prior documented Python dependency preflight bypass."
+}
