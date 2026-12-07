@@ -20,6 +20,11 @@ using ioportmask_t=uint32_t;
 #include "tps.h"
 #include "exp_average.h"
 #include "settings.h"
+#include "common_headers.h"
+#include <rusefi/fragments.h>
+#include "maf.h"
+#include "ego.h"
+#include "thermistors.h"
 // Original signature from hw_layer/ports/mpu_util.h; port headers not yet available.
 bool mcuCanFlashWhileRunning();
 #endif

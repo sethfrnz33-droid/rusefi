@@ -17,7 +17,7 @@ target_compile_options(rusefi_all_modules PRIVATE ${FOUNDATION_OPTIONS})
 target_compile_features(rusefi_all_modules PRIVATE cxx_std_20)
 target_link_libraries(rusefi_all_modules PRIVATE idf::freertos idf::esp_timer idf::nvs_flash idf::esp_wifi idf::lwip idf::esp_driver_gpio idf::esp_driver_gptimer idf::driver idf::fatfs)
 # Include original header directories, not alternate-board HAL implementations.
-foreach(subdir controllers util hw_layer init console ext_algo development libfirmware/util/include config/engines)
+foreach(subdir controllers util hw_layer init console ext_algo development libfirmware/util/include config/engines config)
     file(GLOB_RECURSE headers CONFIGURE_DEPENDS "${F}/${subdir}/*.h" "${F}/${subdir}/*.hpp")
     foreach(header IN LISTS headers)
         get_filename_component(dir "${header}" DIRECTORY)
@@ -28,7 +28,8 @@ foreach(subdir controllers util hw_layer init console ext_algo development libfi
 endforeach()
 list(REMOVE_DUPLICATES extra_includes)
 target_include_directories(rusefi_all_modules PRIVATE "${CMAKE_CURRENT_LIST_DIR}" ${extra_includes}
-    "${F}/libfirmware/can" "${F}/config/boards" "${F}/hw_layer/ports/esp32s3" "${F}/live_data_generated")
+    "${F}/libfirmware/can" "${F}/config/boards"
+    "${F}/ext/lua" "${F}/controllers/lua/luaaa" "${F}/ext/magic_enum/include/magic_enum" "${F}/hw_layer/ports/esp32s3" "${F}/live_data_generated")
 target_include_directories(rusefi_all_modules BEFORE PRIVATE "${CMAKE_CURRENT_LIST_DIR}/main/generated_proteus_f7")
 target_compile_options(rusefi_all_modules PRIVATE -include "${CMAKE_CURRENT_LIST_DIR}/engine_compile_pch.h" -fmax-errors=8)
 # Enable optional registered modules together rather than omit blocked modules.

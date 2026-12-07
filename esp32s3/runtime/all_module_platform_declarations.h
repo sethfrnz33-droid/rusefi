@@ -61,3 +61,7 @@ bool efiReadPin(brain_pin_e pin, pin_input_mode_e mode);
 #define DC_THREAD_STACK_SIZE 512
 #define TIME_I2MS(ticks) ((uint32_t)((uint64_t)(ticks) * 1000 / configTICK_RATE_HZ))
 #define chsnprintf std::snprintf
+
+// Declarations only, not a native clock implementation.
+systime_t chVTGetSystemTimeX();
+sysinterval_t chTimeDiffX(systime_t start, systime_t end);

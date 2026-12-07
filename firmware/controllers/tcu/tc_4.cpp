@@ -82,7 +82,7 @@ void Generic4TransmissionController::setTccState(gear_e gear) {
 }
 
 void Generic4TransmissionController::setPcState(gear_e gear) {
-	uint8_t (*pcts)[TCU_TABLE_WIDTH];
+	uint8_t (*pcts)[TCU_TABLE_WIDTH] = nullptr;
 
 	switch (gear) {
 	case REVERSE:

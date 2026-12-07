@@ -1,0 +1,126 @@
+{
+  "revision": "R54",
+  "scope": "Independent offline full 216-controller object replay using the uploaded snapshot, reconstructed R53 headers and SDK 5.3.1 bench-derived compile commands. Added common_headers.h, fragments.h, sensor declarations, clock API declarations and config/libfirmware CAN include paths; initialized TCU lookup pointer. All-feature flags as R53; PROD and TUNER_STUDIO off. No engine linkage or execution. Exact committed CMake target not rerun.",
+  "controller_sources": 216,
+  "attempted": 216,
+  "object_compiled": 197,
+  "failed": 19,
+  "previous_object_compiled": 192,
+  "recovered_count": 5,
+  "regressions": 0,
+  "registered_modules": 47,
+  "standalone_validated": 1,
+  "full_engine_integrated": 0,
+  "recovered": [
+    "controllers/actuators/electronic_throttle.cpp",
+    "controllers/algo/engine_configuration.cpp",
+    "controllers/can/can_tx.cpp",
+    "controllers/core/main_loop.cpp",
+    "controllers/tcu/tc_4.cpp"
+  ],
+  "failures": [
+    {
+      "source": "controllers/algo/engine_type_impl.cpp",
+      "first_blocker": "magic_enum.hpp: missing pinned submodule"
+    },
+    {
+      "source": "controllers/bench_test.cpp",
+      "first_blocker": "chibios_rt::CounterSemaphore"
+    },
+    {
+      "source": "controllers/can/can_bench_test.cpp",
+      "first_blocker": "PAL_MODE_OUTPUT_PUSHPULL"
+    },
+    {
+      "source": "controllers/can/can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/can/isotp/isotp.cpp",
+      "first_blocker": "threads_queue_t and OSAL wait/lock interfaces"
+    },
+    {
+      "source": "controllers/can/rusefi_wideband.cpp",
+      "first_blocker": "ch.h"
+    },
+    {
+      "source": "controllers/core/error_handling.cpp",
+      "first_blocker": "chvsnprintf, silentUnitTest, non-production exception handling"
+    },
+    {
+      "source": "controllers/engine_controller.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller_misc.cpp",
+      "first_blocker": "incomplete FreeRTOS task control block"
+    },
+    {
+      "source": "controllers/lua/lua.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_class_adapters.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_heap.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_ext.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_registry.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_util.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/modules/ethernet_console/ethernet_console.cpp",
+      "first_blocker": "lwipthread.h"
+    },
+    {
+      "source": "controllers/sensors/impl/AemXSeriesLambda.cpp",
+      "first_blocker": "wideband_firmware/for_rusefi/wideband_can.h"
+    }
+  ],
+  "missing_submodules": [
+    {
+      "path": "firmware/ext/lua",
+      "url": "https://github.com/rusefi/lua",
+      "commit": "037aa8bd0741c66ef886f12170987a94aaeaa602"
+    },
+    {
+      "path": "firmware/controllers/lua/luaaa",
+      "url": "https://github.com/rusefi/luaaa",
+      "commit": "29def3243f6a6c13bdfaf248a9ee52f2e4b72364"
+    },
+    {
+      "path": "firmware/controllers/can/wideband_firmware",
+      "url": "https://github.com/rusefi/wideband",
+      "commit": "f96da648d6308b5e80f386ff64111c0bd61ce457"
+    },
+    {
+      "path": "firmware/ext/magic_enum",
+      "url": "https://github.com/Neargye/magic_enum",
+      "commit": "7d87efb4a3dddbbe8caa9ca14eff05ede1102ab8"
+    }
+  ],
+  "runtime_timing_blocker": {
+    "observed_sdk_tick_hz": 100,
+    "upstream_main_loop_hz": 1000,
+    "issue": "PeriodicController computes integer ticks from CH_CFG_ST_FREQUENCY / frequencyHz; at 100 Hz, a 1000 Hz request yields zero ticks. Requires real native periodic scheduling and validation, not merely clock declarations."
+  }
+}
