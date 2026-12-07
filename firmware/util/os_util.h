@@ -22,8 +22,14 @@
  * Unfortunately ChibiOS has two versions of methods for different
  * contexts.
  */
+#if defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
+// Require a real implementation at link time; never assume lock/ISR state.
+bool isLocked();
+bool isIsrContext();
+#else
 #define isLocked() (ch0.dbg.lock_cnt > 0)
 #define isIsrContext() (ch0.dbg.isr_cnt > 0)
+#endif
 
 #define assertIsrContext(code) efiAssertVoid(code, isIsrContext(), "NOT_ISR")
 

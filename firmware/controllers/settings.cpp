@@ -566,7 +566,7 @@ const command_i_s commandsI[] = {
 };
 
 static void setValue(const char *paramStr, const char *valueStr) {
-	float valueF = atoff(valueStr);
+	float valueF = rusefi::stringutil::atoff(valueStr);
 	int valueI = atoi(valueStr);
 
 	const command_f_s *currentF = &commandsF[0];

@@ -240,7 +240,9 @@ std::optional<float> BoostController::getBoostTemperatureCorrection(
 expected<percent_t> BoostController::getClosedLoop(float target, float manifoldPressure) {
 	boostControllerClosedLoopPart = getClosedLoopImpl(target, manifoldPressure);
 
+#if EFI_TUNER_STUDIO
 	m_pid.postState(engine->outputChannels.boostStatus);
+#endif
 
 	boostControlTarget = target;
 

@@ -28,7 +28,7 @@ foreach(subdir controllers util hw_layer init console ext_algo development libfi
 endforeach()
 list(REMOVE_DUPLICATES extra_includes)
 target_include_directories(rusefi_all_modules PRIVATE "${CMAKE_CURRENT_LIST_DIR}" ${extra_includes}
-    "${F}/config/boards" "${F}/hw_layer/ports/esp32s3" "${F}/live_data_generated")
+    "${F}/libfirmware/can" "${F}/config/boards" "${F}/hw_layer/ports/esp32s3" "${F}/live_data_generated")
 target_include_directories(rusefi_all_modules BEFORE PRIVATE "${CMAKE_CURRENT_LIST_DIR}/main/generated_proteus_f7")
 target_compile_options(rusefi_all_modules PRIVATE -include "${CMAKE_CURRENT_LIST_DIR}/engine_compile_pch.h" -fmax-errors=8)
 # Enable optional registered modules together rather than omit blocked modules.

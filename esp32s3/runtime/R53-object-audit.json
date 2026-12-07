@@ -1,0 +1,159 @@
+{
+  "revision": "R53",
+  "scope": "Complete independent offline Xtensa object compilation replay using uploaded source snapshot, reconstructed runtime compile PCH, ESP-IDF 5.3.1 bench compile database and R52 feature flags. PROD and TUNER_STUDIO remain disabled. No linkage or execution. Declaration-only RTOS/GPIO/lock interfaces are not runtime HALs.",
+  "controller_sources": 216,
+  "attempted": 216,
+  "object_compiled": 192,
+  "failed": 24,
+  "previous_object_compiled": 165,
+  "recovered_count": 27,
+  "regressions": 0,
+  "registered_modules": 47,
+  "standalone_validated": 1,
+  "full_engine_integrated": 0,
+  "recovered": [
+    "controllers/actuators/alternator_controller.cpp",
+    "controllers/actuators/boost_control.cpp",
+    "controllers/actuators/idle_hardware.cpp",
+    "controllers/algo/launch_control.cpp",
+    "controllers/algo/nitrous_controller.cpp",
+    "controllers/algo/nmea.cpp",
+    "controllers/algo/shift_torque_reduction_controller.cpp",
+    "controllers/can/can_dash.cpp",
+    "controllers/engine_cycle/main_trigger_callback.cpp",
+    "controllers/extra_flash_pages.cpp",
+    "controllers/gauges/past_codes.cpp",
+    "controllers/lua/generated/output_lookup_generated.cpp",
+    "controllers/lua/generated/value_lookup_generated.cpp",
+    "controllers/lua/lua_config_page.cpp",
+    "controllers/lua/value_lookup.cpp",
+    "controllers/lua/value_lookup_stubs.cpp",
+    "controllers/persistent_store.cpp",
+    "controllers/sensors/impl/ego.cpp",
+    "controllers/sensors/sensor_info_printing.cpp",
+    "controllers/settings.cpp",
+    "controllers/storage.cpp",
+    "controllers/system/efi_gpio.cpp",
+    "controllers/system/periodic_task.cpp",
+    "controllers/system/timer/event_queue.cpp",
+    "controllers/system/timer/single_timer_executor.cpp",
+    "controllers/tcu/gc_generic.cpp",
+    "controllers/trigger/trigger_decoder.cpp"
+  ],
+  "failures": [
+    {
+      "source": "controllers/actuators/electronic_throttle.cpp",
+      "first_blocker": "stack root macro; getLiveData template"
+    },
+    {
+      "source": "controllers/algo/engine_configuration.cpp",
+      "first_blocker": "setBosch0280218037 and sensor configuration declarations"
+    },
+    {
+      "source": "controllers/algo/engine_type_impl.cpp",
+      "first_blocker": "qc_stim_meta.h; with CAN include path: magic_enum.hpp"
+    },
+    {
+      "source": "controllers/bench_test.cpp",
+      "first_blocker": "can_common.h; with CAN include path: fw_configuration.h"
+    },
+    {
+      "source": "controllers/can/can_bench_test.cpp",
+      "first_blocker": "can_common.h; with CAN include path: PAL_MODE_OUTPUT_PUSHPULL"
+    },
+    {
+      "source": "controllers/can/can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/can/can_tx.cpp",
+      "first_blocker": "stack root macro / ChibiOS clock"
+    },
+    {
+      "source": "controllers/can/isotp/isotp.cpp",
+      "first_blocker": "threads_queue_t"
+    },
+    {
+      "source": "controllers/can/rusefi_wideband.cpp",
+      "first_blocker": "ch.h"
+    },
+    {
+      "source": "controllers/core/error_handling.cpp",
+      "first_blocker": "chvsnprintf"
+    },
+    {
+      "source": "controllers/core/main_loop.cpp",
+      "first_blocker": "stack root macro"
+    },
+    {
+      "source": "controllers/engine_controller.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller_misc.cpp",
+      "first_blocker": "incomplete FreeRTOS task control block"
+    },
+    {
+      "source": "controllers/lua/lua.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_class_adapters.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_heap.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_ext.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_registry.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_util.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/modules/ethernet_console/ethernet_console.cpp",
+      "first_blocker": "lwipthread.h"
+    },
+    {
+      "source": "controllers/sensors/impl/AemXSeriesLambda.cpp",
+      "first_blocker": "wideband_firmware/for_rusefi/wideband_can.h"
+    },
+    {
+      "source": "controllers/tcu/tc_4.cpp",
+      "first_blocker": "possibly uninitialized pcts"
+    }
+  ],
+  "additional_targeted_include_path_probes": "Adding libfirmware/can resolved the first missing header in three files, but all three still failed at deeper dependencies. Full CMake target not rebuilt. The complete replay used the independent bench-derived compiler database without this additional include path.",
+  "missing_submodules": [
+    {
+      "path": "firmware/ext/lua",
+      "url": "https://github.com/rusefi/lua",
+      "commit": "037aa8bd0741c66ef886f12170987a94aaeaa602"
+    },
+    {
+      "path": "firmware/controllers/lua/luaaa",
+      "url": "https://github.com/rusefi/luaaa",
+      "commit": "29def3243f6a6c13bdfaf248a9ee52f2e4b72364"
+    },
+    {
+      "path": "firmware/controllers/can/wideband_firmware",
+      "url": "https://github.com/rusefi/wideband",
+      "commit": "f96da648d6308b5e80f386ff64111c0bd61ce457"
+    }
+  ]
+}

@@ -104,7 +104,7 @@ static void nmea_parse_gpgga(char const * const nmea, loc_t *loc) {
 		return;				// if no data in field - empty data - we return
 	}
 	
-	loc->latitude = atoff(dStr);				// fulfil data
+	loc->latitude = rusefi::stringutil::atoff(dStr);				// fulfil data
 
 	p = strchr(p, ',') + 1;					// see above
 	switch (p[0]) {
@@ -121,7 +121,7 @@ static void nmea_parse_gpgga(char const * const nmea, loc_t *loc) {
 
 	p = strchr(p, ',') + 1;
 	str_till_comma(p, dStr);				// str to float till comma saved modified string
-	loc->longitude = atoff(dStr);
+	loc->longitude = rusefi::stringutil::atoff(dStr);
 
 	p = strchr(p, ',') + 1;
 	switch (p[0]) {
@@ -148,7 +148,7 @@ static void nmea_parse_gpgga(char const * const nmea, loc_t *loc) {
 
 	p = strchr(p, ',') + 1;
 	str_till_comma(p, dStr);				// str to float till comma saved modified string
-	loc->altitude = atoff(dStr);
+	loc->altitude = rusefi::stringutil::atoff(dStr);
 }
 
 /*
@@ -194,7 +194,7 @@ static void nmea_parse_gprmc(char const * const nmea, loc_t *loc) {
 	
 	p = strchr(p, ',') + 1;					// latitude
 	str_till_comma(p, dStr);				// str to float till comma saved modified string
-	loc->latitude = atoff(dStr);
+	loc->latitude = rusefi::stringutil::atoff(dStr);
 
 	p = strchr(p, ',') + 1;
 	switch (p[0]) {
@@ -211,7 +211,7 @@ static void nmea_parse_gprmc(char const * const nmea, loc_t *loc) {
 
 	p = strchr(p, ',') + 1;					// longitude
 	str_till_comma(p, dStr);				// str to float till comma saved modified string
-	loc->longitude = atoff(dStr);
+	loc->longitude = rusefi::stringutil::atoff(dStr);
 
 	p = strchr(p, ',') + 1;
 	switch (p[0]) {
@@ -228,11 +228,11 @@ static void nmea_parse_gprmc(char const * const nmea, loc_t *loc) {
 
 	p = strchr(p, ',') + 1;
 	str_till_comma(p, dStr);				// str to float till comma saved modified string
-	loc->speed = atoff(dStr);
+	loc->speed = rusefi::stringutil::atoff(dStr);
 	
 	p = strchr(p, ',') + 1;
 	str_till_comma(p, dStr);				// str to float till comma saved modified string
-	loc->course = atoff(dStr);
+	loc->course = rusefi::stringutil::atoff(dStr);
 
 	p = strchr(p, ',') + 1;					// read date
 	str_till_comma(p, dStr);

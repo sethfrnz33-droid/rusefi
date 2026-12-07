@@ -17,6 +17,11 @@ using ioportmask_t=uint32_t;
 #include "eficonsole.h"
 #include "all_module_can_declarations.h"
 #include "thread_priority.h"
+#include "tps.h"
+#include "exp_average.h"
+#include "settings.h"
+// Original signature from hw_layer/ports/mpu_util.h; port headers not yet available.
+bool mcuCanFlashWhileRunning();
 #endif
 #include "engine.h"
 #include "map.h"

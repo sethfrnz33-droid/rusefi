@@ -37,3 +37,27 @@ void chThdSleepMilliseconds(uint32_t);
 void chThdSleepMicroseconds(uint32_t);
 void chThdSleep(sysinterval_t);
 [[noreturn]] void chThdExit(msg_t);
+
+// Native object audit only: retain actual error sentinel and busy-wait semantics
+// from firmware/global.h, and do not substitute successful hardware operations.
+#define EFI_ERROR_CODE 0xffffffff
+#define UNIT_TEST_BUSY_WAIT_CALLBACK() {}
+#define CCM_OPTIONAL
+#define MSG_OK ((msg_t)0)
+using time_msecs_t = uint32_t;
+using vtfunc_t = void (*)(void*, void*);
+struct virtual_timer_t { void* opaque; };
+void chVTObjectInit(virtual_timer_t*);
+#define TIME_MS2I(ms) pdMS_TO_TICKS(ms)
+int getCurrentRemainingStack();
+#define EXPECTED_REMAINING_STACK 128
+#define hasLotsOfRemainingStack() (getCurrentRemainingStack() > EXPECTED_REMAINING_STACK)
+// Declarations only: the actual pin HAL remains unlinked.
+bool efiReadPin(brain_pin_e pin);
+bool efiReadPin(brain_pin_e pin, pin_input_mode_e mode);
+
+// Object-only defaults from firmware/global.h; actual runtime task sizing is separate.
+#define UTILITY_THREAD_STACK_SIZE 400
+#define DC_THREAD_STACK_SIZE 512
+#define TIME_I2MS(ticks) ((uint32_t)((uint64_t)(ticks) * 1000 / configTICK_RATE_HZ))
+#define chsnprintf std::snprintf
