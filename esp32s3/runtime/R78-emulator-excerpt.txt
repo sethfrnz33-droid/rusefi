@@ -1,0 +1,22 @@
+R78 selected serial lines (ANSI removed):
+Baseline:
+I (202) running-trigger: SHAPE phases=116 cycle_deg=360
+I (1422) running-trigger: RPM expected=600 actual=600 synchronized=1 edges=1392 max_late_ticks=541
+I (1902) running-trigger: RPM expected=1500 actual=1500 synchronized=1 edges=1392 max_late_ticks=708
+msg`engine stopped`
+I (3902) running-trigger: STOP rpm=0 fast=726 main=3691
+I (3902) running-trigger: RUNNING TRIGGER PASS | edges=2784 | synthetic timestamps; no physical I/O
+Exit status 0.
+
+Concurrent:
+I (210) running-trigger: SHAPE phases=116 cycle_deg=360
+I (3250) running-trigger: RPM expected=600 actual=600 synchronized=1 edges=3480 max_late_ticks=620
+I (4450) running-trigger: RPM expected=1500 actual=1500 synchronized=1 edges=3480 max_late_ticks=1256
+I (5050) running-trigger: RPM expected=3000 actual=3000 synchronized=1 edges=3480 max_late_ticks=1023
+WARNING: C9007: tooth #114 error of 12.0
+I (5250) running-trigger: RPM expected=9000 actual=8999 synchronized=1 edges=3480 max_late_ticks=1009
+msg`engine stopped`
+I (7260) trigger-tcp: TELEMETRY PASS polls=705 matches=289/108/54/40/1 max_us=845
+I (7270) running-trigger: STOP rpm=0 fast=1386 main=7051
+I (7270) running-trigger: TRIGGER TCP LOAD PASS | edges=13920 | synthetic timestamps; no physic
+Exit status 0; capture ends mid-suffix at exit marker.

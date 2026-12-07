@@ -1,0 +1,112 @@
+{
+  "revision": "R78",
+  "parent": "28752bf449068072f0ac44b2ad1d0032d71e001f",
+  "scope": "Offline original continuous engine startup, actual original handleShaftSignal and RPM calculation, synthetic direct trigger edges. R77 TS-enabled combined object reused, no application rebuild, no production I/O. Two distinct emulator runs.",
+  "application_compiled_previous": 421,
+  "application_total": 421,
+  "native_support_previous": 7,
+  "combined_sha256": "b0bbd60afccdcf2ee438a9522e9755d23487c73b15aba902767de4a45bc81f38",
+  "exact_tested_blobs": {
+    "esp32s3/runtime/engine_link_gate/r78_running_trigger.cpp": "f932bf858dd4d34f031a75b76c426528511f0535",
+    "esp32s3/runtime/engine_link_gate/r78_trigger_load_owner.cpp": "c273891b00d378b142fb8b59c21c6ca4d6753421",
+    "esp32s3/runtime/engine_link_gate/r78_trigger_tcp_load.cpp": "52a18ba3ffbb1f7034abe0c3644a6103b0830e9d"
+  },
+  "clock_ticks_per_us": 4,
+  "shape": {
+    "phases": 116,
+    "cycle_degrees": 360
+  },
+  "baseline": {
+    "compile_returncode": 0,
+    "link_returncode": 0,
+    "emulator_exit_status": 0,
+    "compile_log_sha256": "1c171f13e94baac0ddc90e95b8d80d250b92d106b61dc62d3b66035ba4875dc1",
+    "owner_object_sha256": "0b544a06e0dec94785fa8bf43b4aa552e711f055dd19ac52cae8ea42174ecf1f",
+    "link_command_sha256": "7bc843f5ee3130df8ae3c503ed32d2c1ea99b097a53d5dbfcffbfdb45fcad101",
+    "elf_sha256": "00795c47171e624aad3dfb47d3ab7c8e6a411de507cd2b09c56351b488d20364",
+    "app_bin_sha256": "e57d4a809c628d7417076ffa4af926a792be684d3f35bd1d70b533eeb28a45de",
+    "merged_sha256": "3d54a147d9b3842035826cb1e330216cf63dfc5515474c59f78cb24ad0321b84",
+    "uart_sha256": "24e3ab8ea22b6a102002ea4740976bfaa0686e496c3f0ae38ac92dbd91ca2a84",
+    "cycles_per_speed": 12,
+    "stages": [
+      {
+        "requested": 600,
+        "reported_integer": 600,
+        "edges": 1392,
+        "max_late_ticks_cumulative": 541,
+        "synchronized": true
+      },
+      {
+        "requested": 1500,
+        "reported_integer": 1500,
+        "edges": 1392,
+        "max_late_ticks_cumulative": 708,
+        "synchronized": true
+      }
+    ],
+    "total_edges": 2784,
+    "stopped_rpm": 0,
+    "fast_callbacks": 726,
+    "main_callbacks": 3691
+  },
+  "concurrent": {
+    "compile_returncodes": [
+      0,
+      0
+    ],
+    "link_returncode": 0,
+    "emulator_exit_status": 0,
+    "owner_compile_log_sha256": "1c171f13e94baac0ddc90e95b8d80d250b92d106b61dc62d3b66035ba4875dc1",
+    "tcp_compile_log_sha256": "07e72d7f1d10713959ef86c6a7a21ecbfaf1858f77f2ddac9ec7d5b5e1bbdde5",
+    "owner_object_sha256": "9b2085b880b45714851e36d27dc5d3b6c571f6f085e890a866ae7ddc3b0c762d",
+    "tcp_object_sha256": "f5e86f52f8e6aa86f785267ba57ba557919f741699e194031208b8562001fce3",
+    "link_command_sha256": "2b5ca4169f243b218b33380fc164442cd27ca9417d3300d2e32e806ba34f425b",
+    "elf_sha256": "317834d1b5ce3e31cc83ac2f87f023df04567eb2c76ce489992f851bf8ca0619",
+    "app_bin_sha256": "f08546b64a053a1dbd51d7077c2f6d5475c1fd3d8297075eabab835acab962ae",
+    "merged_sha256": "207599d74fc0617f55c1245598420fb377b62cf4ccd716e7fbae77ac5762f4e1",
+    "uart_sha256": "b6d98d93103ad359d46200f24d1949d8a2746d1bfc2cc4b996ca77c1e4388b22",
+    "cycles_per_speed": 30,
+    "stages": [
+      {
+        "requested": 600,
+        "reported_integer": 600,
+        "edges": 3480,
+        "max_late_ticks": 620,
+        "matching_telemetry": 289
+      },
+      {
+        "requested": 1500,
+        "reported_integer": 1500,
+        "edges": 3480,
+        "max_late_ticks": 1256,
+        "matching_telemetry": 108
+      },
+      {
+        "requested": 3000,
+        "reported_integer": 3000,
+        "edges": 3480,
+        "max_late_ticks": 1023,
+        "matching_telemetry": 54
+      },
+      {
+        "requested": 9000,
+        "reported_integer": 8999,
+        "edges": 3480,
+        "max_late_ticks": 1009,
+        "matching_telemetry": 40
+      }
+    ],
+    "total_edges": 13920,
+    "stopped_rpm": 0,
+    "fast_callbacks": 1386,
+    "main_callbacks": 7051,
+    "polls": 705,
+    "payload_bytes": 128,
+    "poll_period_ticks": 1,
+    "sdk_tick_hz": 100,
+    "max_response_us": 845,
+    "stop_matches": 1,
+    "warning": "WARNING: C9007: tooth #114 error of 12.0 observed in 3000-to-9000 transition. Final sync and RPM tolerance pass; no claim of warning-free operation."
+  },
+  "limitations": "Fixture calls handleShaftSignal with ideal synthetic deadlines, not GPIO ISR, actual hardware timestamps, or hwHandleShaftSignal. Measured maximum dispatch lag 1256 ticks=314 us overall and 1009 ticks=252.25 us in 9000 RPM stage; latter exceeds nominal 60-tooth half-slot interval of about 55.56 us. Decoder correctness on ideal timestamps does not establish physical real-time deadline compliance. No waveform noise test, all-pattern integrated runtime test, RF, calibration writes, production pin mapping, output timing or storage validation. 705 TCP polls passed framing, CRC and status; not every sample matches settled target because transitions and timeout are included. The fixture requires at least one matching sample per stage, not an exact per-sample trajectory. No application source change in this pass."
+}
