@@ -88,3 +88,8 @@ public:
     msg_t wait();
 };
 }
+
+// Object audit: actual implementations must be provided at linkage.
+extern const iomode_t PAL_MODE_OUTPUT_PUSHPULL;
+void onApplyPreset();
+#define chvsnprintf std::vsnprintf

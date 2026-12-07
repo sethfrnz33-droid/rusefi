@@ -1,0 +1,124 @@
+{
+  "revision": "R58",
+  "scope": "Full independent offline replay of 216 controller translation units, same native compile-audit configuration as R56, including R57 direct ISO-TP receiver changes. ESP-IDF 5.3.1 and native Xtensa toolchain, bench-derived compiler commands. Production and TunerStudio disabled; exact CMake target not rerun. No executable engine or new emulator run.",
+  "controller_sources": 216,
+  "attempted": 216,
+  "object_compiled": 203,
+  "failed": 13,
+  "previous_object_compiled": 200,
+  "recovered_count": 3,
+  "regressions": 0,
+  "registered_modules": 47,
+  "standalone_validated": 1,
+  "full_engine_integrated": 0,
+  "recovered": [
+    "controllers/bench_test.cpp",
+    "controllers/can/can_bench_test.cpp",
+    "controllers/core/error_handling.cpp"
+  ],
+  "failures": [
+    {
+      "source": "controllers/algo/engine_type_impl.cpp",
+      "first_blocker": "magic_enum.hpp: missing pinned submodule"
+    },
+    {
+      "source": "controllers/can/can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller_misc.cpp",
+      "first_blocker": "incomplete FreeRTOS task control block"
+    },
+    {
+      "source": "controllers/lua/lua.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_class_adapters.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_heap.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_ext.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_registry.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_util.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/modules/ethernet_console/ethernet_console.cpp",
+      "first_blocker": "lwipthread.h"
+    }
+  ],
+  "missing_submodules": [
+    {
+      "path": "firmware/ext/lua",
+      "url": "https://github.com/rusefi/lua",
+      "commit": "037aa8bd0741c66ef886f12170987a94aaeaa602"
+    },
+    {
+      "path": "firmware/controllers/lua/luaaa",
+      "url": "https://github.com/rusefi/luaaa",
+      "commit": "29def3243f6a6c13bdfaf248a9ee52f2e4b72364"
+    },
+    {
+      "path": "firmware/controllers/can/wideband_firmware",
+      "url": "https://github.com/rusefi/wideband",
+      "commit": "f96da648d6308b5e80f386ff64111c0bd61ce457"
+    },
+    {
+      "path": "firmware/ext/magic_enum",
+      "url": "https://github.com/Neargye/magic_enum",
+      "commit": "7d87efb4a3dddbbe8caa9ca14eff05ede1102ab8"
+    }
+  ],
+  "full_audit_sha256": "339619255d48bced7936f9912e16602e1e7390d6ce1c0b365b58426f8b04fc75",
+  "support_sources": [
+    "util/math/interpolation.cpp",
+    "util/math/error_accumulator.cpp",
+    "util/math/efi_pid.cpp",
+    "util/math/biquad.cpp",
+    "util/containers/local_version_holder.cpp",
+    "util/efilib.cpp",
+    "libfirmware/util/src/timer.cpp",
+    "libfirmware/util/src/efistring.cpp",
+    "libfirmware/util/src/efistringutil.cpp",
+    "libfirmware/util/src/crc.cpp",
+    "libfirmware/util/src/rusefi_math.cpp"
+  ],
+  "relocatable_link": {
+    "returncode": 0,
+    "selected_controller_objects": 201,
+    "support_objects": 11,
+    "total_objects": 212,
+    "combined_bytes": 64248092,
+    "combined_sha256": "bc53615aa63d80388d564a5638fb3765d30d86a594619b1d03d875aa730592f1",
+    "unresolved_strong": 139,
+    "unresolved_weak": 1,
+    "excluded_alternates": [
+      "controllers/lua/value_lookup_stubs.cpp",
+      "controllers/lua/generated/value_lookup_generated.cpp"
+    ],
+    "scope": "Actual Xtensa ld -r, permits undefined references, not a complete firmware link. Excludes only alternative implementations based on upstream lua.mk; both remain compiled in full source audit. No --allow-multiple-definition."
+  }
+}

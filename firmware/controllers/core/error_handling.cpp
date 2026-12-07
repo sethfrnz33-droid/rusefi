@@ -664,7 +664,7 @@ bool warningVA(ObdCode code, bool reportToTs, const char *fmt, va_list args) {
 	}
 
 	engine->engineState.warnings.addWarningCode(code, reportToTs ? warningBuffer : nullptr);
-#if EFI_SIMULATOR || EFI_PROD_CODE
+#if EFI_SIMULATOR || EFI_PROD_CODE || defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
 	efiPrintf("WARNING: %s", warningBuffer);
 #else
 	if (!silentUnitTest) {
@@ -866,7 +866,12 @@ static void firmwareErrorV(ObdCode code, const char *fmt, va_list ap) {
 
 	printf("\x1B[31m>>>>>>>>>> firmwareError [%s]\r\n\x1B[0m\r\n", errorBuffer);
 
+#if defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
+	// No hardware output is linked in the object audit. Keep fatal errors fatal.
+	std::abort();
+#else
 	throw std::logic_error(errorBuffer);
+#endif
 #endif // EFI_PROD_CODE
 }
 
