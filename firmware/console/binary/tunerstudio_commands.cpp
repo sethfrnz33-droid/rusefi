@@ -52,6 +52,13 @@ void TunerStudio::cmdOutputChannels(TsChannelBase* tsChannel, uint16_t offset, u
 	 */
 	FragmentList list = getLiveDataFragments();
 
+    if (!tsChannel->isBigPacket(count)) {
+        // Snapshot directly into the final packet rather than issuing three
+        // socket writes or copying through a second staging buffer.
+        const auto copied = copyRange(scratchBuffer + TS_PACKET_HEADER_SIZE, list, offset, count);
+        tsChannel->crcAndWriteBuffer(TS_RESPONSE_OK, copied);
+        return;
+    }
 	uint32_t crc = tsChannel->writePacketHeader(TS_RESPONSE_OK, count);
 
 	while (count) {

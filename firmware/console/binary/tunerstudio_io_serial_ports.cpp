@@ -117,3 +117,8 @@ SerialTsChannelBase* getBluetoothChannel() {
 }
 
 #endif // EFI_PROD_CODE
+
+#if defined(RUSEFI_NATIVE_TS_AUDIT) && !EFI_PROD_CODE && !EFI_SIMULATOR && EFI_TUNER_STUDIO
+// The offline TS owner supplies its explicit transport, not a board UART.
+void startSerialChannels() {}
+#endif

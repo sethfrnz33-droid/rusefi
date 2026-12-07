@@ -45,6 +45,14 @@ get_target_property(FOUNDATION_INCLUDES ${COMPONENT_LIB} INCLUDE_DIRECTORIES)
 get_target_property(FOUNDATION_DEFINES ${COMPONENT_LIB} COMPILE_DEFINITIONS)
 get_target_property(FOUNDATION_OPTIONS ${COMPONENT_LIB} COMPILE_OPTIONS)
 target_include_directories(${module_target} PRIVATE ${FOUNDATION_INCLUDES})
+option(RUSEFI_NATIVE_TS_AUDIT "Enable original TunerStudio protocol in the offline full-engine target" OFF)
+if(RUSEFI_NATIVE_TS_AUDIT)
+    if(NOT RUSEFI_FULL_ENGINE_SOURCE_SET)
+        message(FATAL_ERROR "Native TS audit requires the full engine source set")
+    endif()
+    list(REMOVE_ITEM FOUNDATION_DEFINES EFI_TUNER_STUDIO=0)
+    list(APPEND FOUNDATION_DEFINES EFI_TUNER_STUDIO=1 RUSEFI_NATIVE_TS_AUDIT=1)
+endif()
 target_compile_definitions(${module_target} PRIVATE ${FOUNDATION_DEFINES})
 target_compile_options(${module_target} PRIVATE ${FOUNDATION_OPTIONS})
 target_compile_features(${module_target} PRIVATE cxx_std_20)
@@ -120,6 +128,12 @@ if(RUSEFI_FULL_ENGINE_SOURCE_SET)
         "${F}/hw_layer/ports/esp32s3/native_ts_activity.cpp"
         "${F}/hw_layer/ports/esp32s3/native_can_twai.cpp"
         "${F}/hw_layer/ports/esp32s3/native_engine_watchdog.cpp")
+    if(RUSEFI_NATIVE_TS_AUDIT)
+        target_sources(${module_target} PRIVATE "${F}/hw_layer/ports/esp32s3/native_ts_socket.cpp")
+        # Use the IDF lwIP configuration instead of the legacy ChibiOS console header.
+        set_property(SOURCE "${F}/hw_layer/ports/esp32s3/native_ts_socket.cpp" APPEND PROPERTY INCLUDE_DIRECTORIES "$ENV{IDF_PATH}/components/lwip/port/include")
+        target_link_libraries(${module_target} PRIVATE idf::esp_netif idf::esp_event)
+    endif()
     target_include_directories(${module_target} PRIVATE
         "${F}/libfirmware/pt2001/include" "${F}/libfirmware/pt2001/project/rusefi/sample_code"
         "${F}/libfirmware/sent/include")

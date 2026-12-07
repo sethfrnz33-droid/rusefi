@@ -1,5 +1,5 @@
 // Offline original startup boundary test. Not an ECU board implementation.
-#if !defined(RUSEFI_ALL_MODULE_COMPILE_ONLY) || EFI_PROD_CODE || EFI_TUNER_STUDIO
+#if !defined(RUSEFI_ALL_MODULE_COMPILE_ONLY) || EFI_PROD_CODE || (EFI_TUNER_STUDIO && !defined(RUSEFI_NATIVE_TS_AUDIT))
 #error "Offline startup boundary only"
 #endif
 #include "esp_log.h"
@@ -40,6 +40,12 @@ static void startupTask(void*) {
     ESP_LOGI("startup-gate", "ORIGINAL STARTUP ENTER");
     runNativeRusEfiStartup();
 }
+#if defined(RUSEFI_NATIVE_TS_AUDIT)
+void startNativeTsLoopbackRegression();
+#endif
 extern "C" void app_main() {
     if (xTaskCreatePinnedToCore(startupTask, "startup_gate", 8192, nullptr, 5, nullptr, 1) != pdPASS) std::abort();
+#if defined(RUSEFI_NATIVE_TS_AUDIT)
+    startNativeTsLoopbackRegression();
+#endif
 }

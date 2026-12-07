@@ -103,6 +103,8 @@
 #include <string.h>
 #include "bench_test.h"
 #include "status_loop.h"
+#include "engine_controller.h"
+#include "signature.h"
 #include "mmc_card.h"
 
 #if EFI_SIMULATOR
@@ -274,7 +276,7 @@ static constexpr size_t getTunerStudioPageSize(size_t page) {
 // Returns true if an overrun would occur. Callers are responsible for sending the error code.
 static bool validateOffsetCount(size_t page, size_t offset, size_t count) {
 	size_t allowedSize = getTunerStudioPageSize(page);
-	if (offset + count > allowedSize) {
+	if (!allowedSize || offset > allowedSize || count > allowedSize - offset) {
 		efiPrintf("TS: Project mismatch? Too much configuration requested %d+%d>%d", offset, count, allowedSize);
 		return true;
 	}
@@ -537,7 +539,7 @@ void TunerStudio::handlePageReadCommand(TsChannelBase* tsChannel, uint32_t page,
 
 	// TS packet limit is 64K - 1 bytes
 	if (validateOffsetCount(page, offset, count) ||
-		(count > 65535)) {
+		(count > 65534)) {
 		tunerStudioError(tsChannel, "ERROR: RD out of range");
 		sendErrorCode(tsChannel, TS_RESPONSE_OUT_OF_RANGE);
 		return;
@@ -698,7 +700,7 @@ void TunerStudio::handleBurnCommand(TsChannelBase* tsChannel, uint16_t page) {
 	}
 }
 
-#if (EFI_PROD_CODE || EFI_SIMULATOR)
+#if (EFI_PROD_CODE || EFI_SIMULATOR) || defined(RUSEFI_NATIVE_TS_AUDIT)
 
 static bool isKnownCommand(char command) {
 	return command == TS_HELLO_COMMAND || command == TS_READ_COMMAND || command == TS_READ32_COMMAND || command == TS_OUTPUT_COMMAND
@@ -737,7 +739,7 @@ static void handleTestCommand(TsChannelBase* tsChannel) {
 	tunerStudioDebug(tsChannel, "got T (Test)");
 	tsChannel->write((const uint8_t*)QUOTE(SIGNATURE_HASH), sizeof(QUOTE(SIGNATURE_HASH)));
 
-	chsnprintf(testOutputBuffer, sizeof(testOutputBuffer), " %d %d", engine->engineState.warnings.lastErrorCode, tsState.testCommandCounter);
+	chsnprintf(testOutputBuffer, sizeof(testOutputBuffer), " %d %d", static_cast<int>(engine->engineState.warnings.lastErrorCode), tsState.testCommandCounter);
 	tsChannel->write((const uint8_t*)testOutputBuffer, strlen(testOutputBuffer));
 
 	chsnprintf(testOutputBuffer, sizeof(testOutputBuffer), " uptime=%ds ", (int)getTimeNowS());
@@ -815,7 +817,12 @@ bool TunerStudio::handlePlainCommand(TsChannelBase* tsChannel, uint8_t command) 
 TunerStudio tsInstance;
 
 static int tsProcessOne(TsChannelBase* tsChannel) {
+#if defined(RUSEFI_NATIVE_TS_AUDIT)
+    // ESP-IDF task stacks use the SDK byte high-watermark API.
+    if (xPortInIsrContext() || uxTaskGetStackHighWaterMark(nullptr) <= EXPECTED_REMAINING_STACK) std::abort();
+#else
 	assertStack("communication", ObdCode::STACK_USAGE_COMMUNICATION, EXPECTED_REMAINING_STACK, -1);
+#endif
 	tsInstance.handlePendingBurnTimeout(tsChannel);
 
 	if (!tsChannel->isReady()) {
@@ -853,6 +860,9 @@ static int tsProcessOne(TsChannelBase* tsChannel) {
 	received = tsChannel->readTimeout(&secondByte, 1, TS_COMMUNICATION_TIMEOUT_SHORT);
 	if (received != 1) {
 		tunerStudioError(tsChannel, "TS: ERROR: no second byte");
+#if defined(RUSEFI_NATIVE_TS_AUDIT)
+        tsChannel->stop();
+#endif
 		tsChannel->in_sync = false;
 		return -1;
 	}
@@ -867,11 +877,25 @@ static int tsProcessOne(TsChannelBase* tsChannel) {
 			/* send error only if previously we were in sync */
 			sendErrorCode(tsChannel, TS_RESPONSE_OUT_OF_RANGE, "invalid size");
 		}
+#if defined(RUSEFI_NATIVE_TS_AUDIT)
+        tsChannel->stop();
+#endif
 		tsChannel->in_sync = false;
 		return -1;
 	}
 
 	char command;
+#if defined(RUSEFI_NATIVE_TS_AUDIT)
+    // TCP/fixture transport delivers exact framed streams. Consume unknown
+    // commands completely before returning an error, preserving framing.
+    received = tsChannel->readTimeout(reinterpret_cast<uint8_t*>(tsChannel->scratchBuffer), expectedSize, TS_COMMUNICATION_TIMEOUT);
+    if (received != expectedSize) {
+        tsChannel->stop();
+        tsChannel->in_sync = false;
+        return -1;
+    }
+    command = tsChannel->scratchBuffer[0];
+#else
 	if (tsChannel->in_sync) {
 		/* we are in sync state, packet size should be correct so lets receive full packet and then check if command is supported
 		 * otherwise (if abort reception in middle of packet) it will break synchronization and cause error on next packet */
@@ -913,11 +937,13 @@ static int tsProcessOne(TsChannelBase* tsChannel) {
 		}
 	}
 
+#endif // native exact frame receive
 #if EFI_SIMULATOR
 	logMsg("command %c\r\n", command);
 #endif
 
-	uint32_t expectedCrc = *(uint32_t*) (tsChannel->scratchBuffer + incomingPacketSize);
+	uint32_t expectedCrc;
+	memcpy(&expectedCrc, tsChannel->scratchBuffer + incomingPacketSize, sizeof(expectedCrc));
 
 	expectedCrc = wireBe32(expectedCrc);
 
@@ -947,6 +973,9 @@ static int tsProcessOne(TsChannelBase* tsChannel) {
 	return 0;
 }
 
+#if defined(RUSEFI_NATIVE_TS_AUDIT)
+int nativeTsProcessOne(TsChannelBase* channel) { return tsProcessOne(channel); }
+#else
 bool TunerstudioThread::isAnyConsoleActive(void) {
 	return (consoleActiveMask != 0);
 }
@@ -981,7 +1010,8 @@ void TunerstudioThread::ThreadTask() {
 	}
 }
 
-#endif // EFI_PROD_CODE || EFI_SIMULATOR
+#endif // native audit vs ChibiOS/simulator thread
+#endif // EFI_PROD_CODE || EFI_SIMULATOR || native audit
 tunerstudio_counters_s tsState;
 
 void tunerStudioError(TsChannelBase* tsChannel, const char *msg) {
@@ -990,7 +1020,7 @@ void tunerStudioError(TsChannelBase* tsChannel, const char *msg) {
 	tsState.errorCounter++;
 }
 
-#if EFI_PROD_CODE || EFI_SIMULATOR
+#if EFI_PROD_CODE || EFI_SIMULATOR || defined(RUSEFI_NATIVE_TS_AUDIT)
 
 extern CommandHandler console_line_callback;
 
@@ -1017,6 +1047,7 @@ static void handleGetText(TsChannelBase* tsChannel) {
 }
 #endif // EFI_TEXT_LOGGING
 
+#if !defined(RUSEFI_NATIVE_TS_AUDIT)
 void TunerStudio::handleExecuteCommand(TsChannelBase* tsChannel, char *data, int incomingPacketSize) {
 	data[incomingPacketSize] = 0;
 	char *trimmed = efiTrim(data);
@@ -1028,7 +1059,59 @@ void TunerStudio::handleExecuteCommand(TsChannelBase* tsChannel, char *data, int
 	tsChannel->writeCrcResponse(TS_RESPONSE_OK);
 }
 
+#endif
 int TunerStudio::handleCrcCommand(TsChannelBase* tsChannel, char *data, int incomingPacketSize) {
+#if defined(RUSEFI_NATIVE_TS_AUDIT)
+    // Reuse original handlers, generated ABI, counters and response CRC.
+    // This is a read-only offline protocol gate: never invoke actuator,
+    // calibration-write, burn, reboot or arbitrary console commands.
+    if (incomingPacketSize < 1) return false;
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(data);
+    const auto u16 = [&](size_t i) -> uint16_t { return uint16_t(p[i]) | (uint16_t(p[i+1]) << 8); };
+    const auto u32 = [&](size_t i) -> uint32_t {
+        return uint32_t(p[i]) | (uint32_t(p[i+1]) << 8) | (uint32_t(p[i+2]) << 16) | (uint32_t(p[i+3]) << 24);
+    };
+    switch (p[0]) {
+        case TS_HELLO_COMMAND: case TS_QUERY_COMMAND:
+            if (incomingPacketSize == 1) { handleQueryCommand(tsChannel, TS_CRC); return true; }
+            break;
+        case TS_GET_FIRMWARE_VERSION:
+            if (incomingPacketSize == 1) { handleGetVersion(tsChannel); return true; }
+            break;
+        case TS_GET_CONFIG_ERROR:
+            if (incomingPacketSize == 1) { handleGetConfigErorr(tsChannel); return true; }
+            break;
+        case TS_QUERY_BOOTLOADER:
+            if (incomingPacketSize == 1) { const uint8_t b = TS_QUERY_BOOTLOADER_NONE; tsChannel->sendResponse(TS_CRC,&b,1); return true; }
+            break;
+        case TS_OUTPUT_COMMAND:
+            if (incomingPacketSize == 5) { cmdOutputChannels(tsChannel,u16(1),u16(3)); return true; }
+            if (incomingPacketSize == 1) { cmdOutputChannels(tsChannel,0,TS_TOTAL_OUTPUT_SIZE); return true; }
+            break;
+        case TS_OUTPUT_ALL_COMMAND:
+            if (incomingPacketSize == 1) { cmdOutputChannels(tsChannel,0,TS_TOTAL_OUTPUT_SIZE); return true; }
+            break;
+        case TS_READ_COMMAND: case TS_CRC_CHECK_COMMAND:
+            if (incomingPacketSize == 7) {
+                if (p[0] == TS_READ_COMMAND) handlePageReadCommand(tsChannel,u16(1),u16(3),u16(5));
+                else handleCrc32Check(tsChannel,u16(1),u16(3),u16(5));
+                return true;
+            }
+            break;
+        case TS_READ32_COMMAND: case TS_CRC32_CHECK_COMMAND:
+            if (incomingPacketSize == 13) {
+                if (p[0] == TS_READ32_COMMAND) handlePageReadCommand(tsChannel,u32(1),u32(5),u32(9));
+                else handleCrc32Check(tsChannel,u32(1),u32(5),u32(9));
+                return true;
+            }
+            break;
+        default:
+            sendErrorCode(tsChannel, TS_RESPONSE_UNRECOGNIZED_COMMAND, DO_NOT_LOG);
+            return true;
+    }
+    sendErrorCode(tsChannel, TS_RESPONSE_UNDERRUN, DO_NOT_LOG);
+    return true;
+#else
 	ScopePerf perf(PE::TunerStudioHandleCrcCommand);
 
 	char command = data[0];
@@ -1305,9 +1388,10 @@ static char tsErrorBuff[80];
 	}
 
 	return true;
+#endif // native TS audit
 }
 
-#endif // EFI_PROD_CODE || EFI_SIMULATOR
+#endif // EFI_PROD_CODE || EFI_SIMULATOR || native audit
 
 bool isTuningVeNow() {
 	// When tuning detection is enabled, suspend STFT/LTFT for 20 s after each VE table write.

@@ -13,7 +13,7 @@
 #include "rusEfiFunctionalTest.h"
 #endif // EFI_SIMULATOR
 
-#if EFI_PROD_CODE || EFI_SIMULATOR
+#if EFI_PROD_CODE || EFI_SIMULATOR || defined(RUSEFI_NATIVE_TS_AUDIT)
 size_t TsChannelBase::read(uint8_t* buffer, size_t size) {
 	return readTimeout(buffer, size, SR5_READ_TIMEOUT);
 }
@@ -42,7 +42,8 @@ void TsChannelBase::crcAndWriteBuffer(uint8_t responseCode, size_t size) {
 	criticalAssertVoid(!isBigPacket(size), "crcAndWriteBuffer tried to transmit too large a packet")
 
 	// Index 0/1 = packet size (big endian)
-	*(uint16_t*)scratchBuffer = wireBe16(size + 1);
+	const uint16_t length = wireBe16(size + 1);
+	memcpy(scratchBuffer, &length, sizeof(length));
 	// Index 2 = response code
 	scratchBuffer[2] = responseCode;
 
@@ -60,7 +61,8 @@ void TsChannelBase::crcAndWriteBuffer(uint8_t responseCode, size_t size) {
 
 uint32_t TsChannelBase::writePacketHeader(const uint8_t responseCode, const size_t size) {
 	uint8_t headerBuffer[3];
-	*(uint16_t*)headerBuffer = wireBe16(size + 1);
+	const uint16_t length = wireBe16(size + 1);
+	memcpy(headerBuffer, &length, sizeof(length));
 	*(uint8_t*)(headerBuffer + 2) = responseCode;
 	// Write header
 	write(headerBuffer, sizeof(headerBuffer), /*isEndOfPacket*/false);
@@ -76,7 +78,8 @@ void TsChannelBase::writeCrcPacketLarge(const uint8_t responseCode, const uint8_
 	uint32_t crc = writePacketHeader(responseCode, size);
 	// Data part of CRC
 	crc = crc32inc((void*)buf, crc, size);
-	*(uint32_t*)crcBuffer = wireBe32(crc);
+	crc = wireBe32(crc);
+	memcpy(crcBuffer, &crc, sizeof(crc));
 
 	// If data, write that
 	if (size) {
@@ -101,7 +104,8 @@ uint32_t TsChannelBase::writePacketBody(const uint8_t* buf, const size_t size, u
 void TsChannelBase::writeCrcPacketTail(uint32_t crc) {
 	uint8_t crcBuffer[4];
 
-	*(uint32_t *)crcBuffer = wireBe32(crc);
+	crc = wireBe32(crc);
+	memcpy(crcBuffer, &crc, sizeof(crc));
 
 	write(crcBuffer, sizeof(crcBuffer), /*isEndOfPacket*/true);
 	flush();

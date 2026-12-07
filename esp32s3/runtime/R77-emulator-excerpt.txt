@@ -1,0 +1,11 @@
+Selected successful serial lines (ANSI colors removed):
+I (229) ts-loopback: ABI | fragments=52 bytes=2248 expected=2248
+I (249) ts-loopback: PROTOCOL PASS | real signature, 5 pages, CRC, bounds, unknown/write refusal and recovery
+STARTUP AUDIT window=1 elapsed_us=1000152 fast=196 slow=19 main=1000
+STARTUP AUDIT window=2 elapsed_us=1000177 fast=197 slow=20 main=1000
+CONTINUOUS STARTUP PASS | original config and periodic callbacks | no physical I/O
+I (2809) ts-loopback: LOAD PASS | polls=256 elapsed_us=2559094 mean_us=577 max_us=784 fast=504 slow=51 main=2559
+I (2809) ts-loopback: NATIVE TS TCP PASS | checks=2270 | loopback only; no RF or physical I/O
+Separate trigger image:
+I (1686) trigger-sweep: TRIGGER SWEEP COMPLETE | pass=102 fail=0 skip=2 events=68760
+Both emulator exits 0. See R77-object-audit.json for scope.

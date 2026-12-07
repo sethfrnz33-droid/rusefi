@@ -118,6 +118,10 @@ private:
 };
 #endif
 
+#if defined(RUSEFI_NATIVE_TS_AUDIT)
+// Service exactly one frame from the owner-supplied stream. Never flash the audit.
+int nativeTsProcessOne(TsChannelBase* channel);
+#endif
 bool isTouchingArea(uint16_t offset, uint16_t count, int areaStart, int areaSize);
 
 #endif /* EFI_TUNER_STUDIO */

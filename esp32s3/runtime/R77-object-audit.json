@@ -1,0 +1,107 @@
+{
+  "revision": "R77",
+  "parent": "d85240dde1e979e31b63826e8dca13f14c99c81c",
+  "scope": "Offline full-source EFI_TUNER_STUDIO=1 and EFI_PROD_CODE=0 variant. Original runtime and read-only native lwIP TCP transport. No physical I/O or tune writes. Separate synthetic trigger decoder owner.",
+  "application_sources": 421,
+  "compiled": 421,
+  "native_support_compiled": 7,
+  "native_support_total": 7,
+  "build": {
+    "initial_complete_returncode": 0,
+    "initial_log_sha256": "3ffb81f92948060476797b44d2895bd8b942902c207fd0dee23ef2ffd90f2096",
+    "reconciled_incremental_returncode": 0,
+    "incremental_log_sha256": "68f0272df8bd8d0957a7bf31672f7fc30e23820b6f0fb33fe372c26034c5ba9a",
+    "stack_fix_log_sha256": "bddbe06eaa6a2631764044dc6ac36017bd90f6d7b7686a27883957b1d7d2e322",
+    "compile_database_sha256": "632f58682ade57129f022018fc57e7d7611ca87591e03d2fde0331af3cec55cc",
+    "sdkconfig_header_sha256": "6eba9da183c1d20830915a4216ed744141dab499279a14b31865df3f8fa3c8c1",
+    "object_inventory_sha256": "29b4516ad19aced514398e8a61559ab28cdba5d4e66ac9e3a8251050e5fa3f05",
+    "notes": "All 428 compiled objects present and 421 manifest paths reconciled, pinned Lua mapped to source manifest. TS-off R76 variant not rerun after these changes. Existing offline Python dependency preflight bypass; no production build."
+  },
+  "exact_tested_blobs": {
+    "esp32s3/runtime/main/efifeatures.h": "7d174c786df401094941fe6fa284493b618a24c9",
+    "esp32s3/runtime/all_modules.cmake": "fb06e7f26688c0bb19f60e964af5126457d8edb7",
+    "firmware/hw_layer/ports/esp32s3/native_startup_audit.h": "75e89adf44e0b19a09ec716e043ae952a71f18b9",
+    "esp32s3/runtime/engine_link_gate/r75_startup_owner.cpp": "70a3ef18859bd7d743c4105daa119f3b958ba1b0",
+    "firmware/controllers/modules/ethernet_console/ethernet_console.cpp": "966859796188ca14a4f82b6a574f5a14cd9045a7",
+    "firmware/console/binary/tunerstudio_io_serial_ports.cpp": "a146574a12e0aaaeff3385c75e3d5e2843afa8d3",
+    "firmware/console/binary/tunerstudio.h": "01e96c637f40fbc067d9356a84793c252631878e",
+    "firmware/console/binary/tunerstudio_io.cpp": "ce31e3452ed9e198dea7ef755009e4ad6cf29441",
+    "firmware/console/binary/tunerstudio.cpp": "11e7ad83cd892334cf507cbb877dc9d2ac7791d0",
+    "firmware/console/binary/tunerstudio_commands.cpp": "489e9464a3998c238dbb5449e40abc9edcf6f5b4",
+    "firmware/hw_layer/ports/esp32s3/native_ts_socket.h": "491e3a8a0c1df439a92077b4f9a1718f72898ba8",
+    "firmware/hw_layer/ports/esp32s3/native_ts_socket.cpp": "4c8b4bf3bfcc6e9edb75b520d2393dae90edb3d4",
+    "esp32s3/runtime/engine_link_gate/r77_ts_loopback.cpp": "322fa6a083b946585982f4d942f2cf0ad056282f",
+    "esp32s3/runtime/engine_link_gate/r77_trigger_owner.cpp": "d231ee7affbfcce33aa6df87c24d4d84b376d68d"
+  },
+  "link": {
+    "returncode": 0,
+    "combined_inputs": 431,
+    "application_objects": 421,
+    "native_support_objects": 7,
+    "fixture_objects": 3,
+    "combined_sha256": "b0bbd60afccdcf2ee438a9522e9755d23487c73b15aba902767de4a45bc81f38",
+    "command_sha256": "b194542625269891ee011917ac7bca7eedbdabee9b1f78937349e57d28ecf5a0",
+    "elf_sha256": "0aac04f0f6e420634afd07f8458b60e2a5889c13d0f62cd451e29589ae9d4070"
+  },
+  "emulator": {
+    "version": "esp-emu 1.4.0",
+    "exit_status": 0,
+    "merged_image_sha256": "44e81a8f4074be209490eef3c9d794f13974af35983bee41748ef7adb5577a6f",
+    "uart_log_sha256": "b804166a51687c1ac15ceb25a0f69d9604979dc423585437002bed430ecc8cd4",
+    "marker": "NATIVE TS TCP PASS | checks=2270 | loopback only; no RF or physical I/O",
+    "checks": 2270,
+    "abi": {
+      "fragments": 52,
+      "bytes": 2248,
+      "signature": "Generated Proteus F7 ABI fixture, not a production ESP32-S3 signature"
+    },
+    "protocol": "Original signature, version query, live output, five page reads including scatter placeholder, CRC, invalid bounds and length, unknown/write refusal, reconnect and recovery; persistent_config_s CRC unchanged over protocol cases.",
+    "load": {
+      "polls": 256,
+      "payload_bytes": 128,
+      "elapsed_us": 2559094,
+      "mean_response_us": 577,
+      "max_response_us": 784,
+      "completed_fast": 504,
+      "completed_slow": 51,
+      "completed_main": 2559
+    },
+    "startup_windows": [
+      {
+        "elapsed_us": 1000152,
+        "fast": 196,
+        "slow": 19,
+        "main": 1000
+      },
+      {
+        "elapsed_us": 1000177,
+        "fast": 197,
+        "slow": 20,
+        "main": 1000
+      }
+    ],
+    "notes": "Actual SDK lwIP loopback. No RF, physical TunerStudio client, pin I/O, writes, burn or persistent storage. Initial runtime assertion fixed by native SDK stack watermark; no comparison benchmark for optimization."
+  },
+  "trigger": {
+    "exit_status": 0,
+    "elf_sha256": "964ab0452226488ad9fa31689f677b81c7d14a18d1853549b45eb8cb180f940b",
+    "merged_image_sha256": "3455df2b95d654dc2f533b11811c3fe27124c2830cc97a57cdd6eaf9d5fa4546",
+    "uart_log_sha256": "f31b86ed7d88df221bce188fc114d5915a65e977207997e042d16f266201e91f",
+    "pass": 102,
+    "fail": 0,
+    "skip": 2,
+    "skipped_ids": [
+      88,
+      89
+    ],
+    "rpm": [
+      200,
+      3000,
+      9000
+    ],
+    "cycles_per_speed": 12,
+    "proper_state_event_callbacks": 68760,
+    "criterion": "Original generated waveform and TriggerDecoderBase, fixed 60-2 generic input and cam-cycle base, timestamps starting near UINT32_MAX, at least six nonerror synchronization notifications, final synchronized and nonzero proper-state callbacks. No assertion of zero intermediate sync losses, noise handling, all wheel settings, physical timing, GPIO capture or running control tasks during sweep."
+  },
+  "limitations": "Prior 80-byte bench RF transport is distinct. AP identity rusEFI-S3 and port 29001 preserved in separately callable compile-tested Wi-Fi initializer; not invoked in this run. TS read-only audit is not complete tuning. Production INI/ABI, safe writes and storage, physical trigger acquisition, outputs and real-time timing, board mapping and hardware validation remain. No production flashing."
+}
