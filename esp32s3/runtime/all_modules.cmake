@@ -35,7 +35,7 @@ target_compile_options(rusefi_all_modules PRIVATE -include "${CMAKE_CURRENT_LIST
 # Enable optional registered modules together rather than omit blocked modules.
 # Runtime PROD/TS flags remain off; this is explicitly an object-only gate.
 target_compile_definitions(rusefi_all_modules PRIVATE
-    RUSEFI_ALL_MODULE_COMPILE_ONLY=1 EFI_TOOTH_LOGGER_STATICBUFFER_COUNT=4
+    RUSEFI_ALL_MODULE_COMPILE_ONLY=1 RUSEFI_ESP32S3_NATIVE_CAN_QUEUE=1 EFI_TOOTH_LOGGER_STATICBUFFER_COUNT=4
     EFI_ENGINE_CONTROL=1 EFI_SHAFT_POSITION_INPUT=1 EFI_SIGNAL_EXECUTOR_ONE_TIMER=1
     EFI_IDLE_CONTROL=1 EFI_HPFP=1 EFI_ALTERNATOR_CONTROL=1 EFI_HD_ACR=1
     EFI_VVT_PID=1 EFI_BOOST_CONTROL=1 EFI_LAUNCH_CONTROL=1 EFI_LTFT_CONTROL=1
@@ -45,3 +45,7 @@ target_compile_definitions(rusefi_all_modules PRIVATE
     EFI_ANTILAG_SYSTEM=1 EFI_AUX_VALVES=1 ROTATIONAL_IDLE_CONTROLLER=1 EFI_FILE_LOGGING=1)
 list(LENGTH ALL_CONTROLLER_SOURCES source_count)
 message(STATUS "All-module compile target: ${source_count} upstream controller sources; no exclusions; no firmware linkage")
+
+# Exercise the actual ISO-TP CAN implementation, not its empty guarded object.
+# This is still an object-only gate, not a physical CAN driver.
+set_property(SOURCE "${F}/controllers/can/isotp/isotp.cpp" APPEND PROPERTY COMPILE_DEFINITIONS HAL_USE_CAN=1)

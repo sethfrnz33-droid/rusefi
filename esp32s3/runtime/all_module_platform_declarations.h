@@ -62,6 +62,29 @@ bool efiReadPin(brain_pin_e pin, pin_input_mode_e mode);
 #define TIME_I2MS(ticks) ((uint32_t)((uint64_t)(ticks) * 1000 / configTICK_RATE_HZ))
 #define chsnprintf std::snprintf
 
-// Declarations only, not a native clock implementation.
 systime_t chVTGetSystemTimeX();
 sysinterval_t chTimeDiffX(systime_t start, systime_t end);
+
+// Compile audit only: unresolved task event and queue contracts.
+using eventmask_t = uint32_t;
+#define EVENT_MASK(n) (eventmask_t(1) << (n))
+thread_t* chThdGetSelfX();
+void chEvtSignal(thread_t*, eventmask_t);
+eventmask_t chEvtWaitAnyTimeout(eventmask_t, sysinterval_t);
+eventmask_t chEvtGetAndClearEvents(eventmask_t);
+struct threads_queue_t { void* opaque; };
+void osalThreadQueueObjectInit(threads_queue_t*);
+void osalThreadDequeueNextI(threads_queue_t*, msg_t);
+void osalThreadDequeueAllI(threads_queue_t*, msg_t);
+msg_t osalThreadEnqueueTimeoutS(threads_queue_t*, sysinterval_t);
+void chSysLock();
+void chSysUnlock();
+#define MSG_RESET ((msg_t)-2)
+namespace chibios_rt {
+class CounterSemaphore {
+public:
+    explicit CounterSemaphore(int);
+    void signal();
+    msg_t wait();
+};
+}

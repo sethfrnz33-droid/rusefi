@@ -1,0 +1,120 @@
+{
+  "revision": "R56",
+  "scope": "Complete independent offline replay, SDK 5.3.1 Xtensa compiler, bench-derived compile database, R54/R55 feature flags, RUSEFI_ESP32S3_NATIVE_CAN_QUEUE=1 across all translation units, HAL_USE_CAN=1 on isotp.cpp only. The exact committed CMake target was not executed. Production/TunerStudio disabled. No full engine or physical CAN linkage.",
+  "controller_sources": 216,
+  "attempted": 216,
+  "object_compiled": 200,
+  "failed": 16,
+  "previous_object_compiled": 198,
+  "recovered_count": 2,
+  "regressions": 0,
+  "registered_modules": 47,
+  "standalone_validated": 1,
+  "full_engine_integrated": 0,
+  "recovered": [
+    "controllers/can/isotp/isotp.cpp",
+    "controllers/can/rusefi_wideband.cpp"
+  ],
+  "failures": [
+    {
+      "source": "controllers/algo/engine_type_impl.cpp",
+      "first_blocker": "magic_enum.hpp: missing pinned submodule"
+    },
+    {
+      "source": "controllers/bench_test.cpp",
+      "first_blocker": "onApplyPreset (TunerStudio feature is disabled in this audit)"
+    },
+    {
+      "source": "controllers/can/can_bench_test.cpp",
+      "first_blocker": "PAL_MODE_OUTPUT_PUSHPULL"
+    },
+    {
+      "source": "controllers/can/can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/core/error_handling.cpp",
+      "first_blocker": "chvsnprintf, silentUnitTest, non-production exception handling"
+    },
+    {
+      "source": "controllers/engine_controller.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/engine_controller_misc.cpp",
+      "first_blocker": "incomplete FreeRTOS task control block"
+    },
+    {
+      "source": "controllers/lua/lua.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_can_rx.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_class_adapters.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_heap.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_ext.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_registry.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/lua/lua_hooks_util.cpp",
+      "first_blocker": "lua.h"
+    },
+    {
+      "source": "controllers/modules/ethernet_console/ethernet_console.cpp",
+      "first_blocker": "lwipthread.h"
+    }
+  ],
+  "missing_submodules": [
+    {
+      "path": "firmware/ext/lua",
+      "url": "https://github.com/rusefi/lua",
+      "commit": "037aa8bd0741c66ef886f12170987a94aaeaa602"
+    },
+    {
+      "path": "firmware/controllers/lua/luaaa",
+      "url": "https://github.com/rusefi/luaaa",
+      "commit": "29def3243f6a6c13bdfaf248a9ee52f2e4b72364"
+    },
+    {
+      "path": "firmware/controllers/can/wideband_firmware",
+      "url": "https://github.com/rusefi/wideband",
+      "commit": "f96da648d6308b5e80f386ff64111c0bd61ce457"
+    },
+    {
+      "path": "firmware/ext/magic_enum",
+      "url": "https://github.com/Neargye/magic_enum",
+      "commit": "7d87efb4a3dddbbe8caa9ca14eff05ede1102ab8"
+    }
+  ],
+  "queue_probe": {
+    "assertions": 2024,
+    "cross_core_transfers": 512,
+    "cancellation_rounds": 32,
+    "image_sha256": "d81cdcdbdac5f0c36bf353d31e77298dc0caea1e28984cb481c7a0954d00b50b",
+    "emulator_exit": 0,
+    "watchdog_warning_observed": false,
+    "scope": "Standalone native FreeRTOS static-storage queue on two virtual CPU cores; no physical CAN or ISO-TP end-to-end packet execution."
+  },
+  "audit_report_sha256": "fdccfbc529c8393265e38457415a2217af18fae86488e4b8881eca98430ae8b2",
+  "actual_isotp_symbols": [
+    "CanStreamerState::receiveFrame",
+    "IsoTpRx::readTimeout"
+  ]
+}

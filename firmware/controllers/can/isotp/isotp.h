@@ -1,6 +1,9 @@
 #pragma once
 
 #include "fifo_buffer.h"
+#if defined(RUSEFI_ESP32S3_NATIVE_CAN_QUEUE)
+#include "native_can_rx_queue.h"
+#endif
 #include "can.h"
 #include "can_msg_tx.h"
 #include "can_listener.h"
@@ -18,7 +21,7 @@
 #define can_sysinterval_t sysinterval_t
 #define CAN_MSG_OK MSG_OK
 #define CAN_MSG_TIMEOUT MSG_TIMEOUT
-#else
+#elif !defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
 #include "can_mocks.h"
 #endif /* EFI_UNIT_TEST */
 
@@ -254,7 +257,11 @@ private:
 	uint8_t waitingForFrameIndex = 0;
 
 protected:
+	#if defined(RUSEFI_ESP32S3_NATIVE_CAN_QUEUE)
+	rusefi::esp32s3::NativeCanRxQueue<CANRxFrame, ISOTP_RX_QUEUE_LEN> rxFifoBuf;
+#else
 	fifo_buffer_sync<CANRxFrame, ISOTP_RX_QUEUE_LEN> rxFifoBuf;
+#endif
 };
 
 class IsoTpRxTx : public IsoTpRx, public ICanTransmitter {

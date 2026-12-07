@@ -20,7 +20,9 @@
 
 #if EFI_CAN_SUPPORT
 
+#if !defined(RUSEFI_ALL_MODULE_COMPILE_ONLY)
 #include "ch.h"
+#endif
 #include "can_msg_tx.h"
 #include "rusefi_wideband.h"
 #pragma GCC diagnostic push

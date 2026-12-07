@@ -458,10 +458,16 @@ int IsoTpRx::readTimeout(uint8_t *rxbuf, size_t *size, sysinterval_t timeout)
 			}
 
 			efiPrintf("IsoTP: rx timeout, %d left to receive", waitingForNumBytes);
-			*size = buf - rxbuf;
+			*size = rxbuf ? buf - rxbuf : 0;
 			return -1;
 		}
 
+		const size_t dlc = minI(rxmsg.DLC, sizeof(rxmsg.data8));
+		if (isoHeaderByteIndex >= dlc) {
+			*size = rxbuf ? buf - rxbuf : 0;
+			reset();
+			return -3;
+		}
 		uint8_t frameType = (rxmsg.data8[isoHeaderByteIndex] >> 4) & 0xf;
 		if (engineConfiguration->verboseIsoTp) {
 			efiPrintf("receiveFrame frameType=%d", frameType);
@@ -475,15 +481,20 @@ int IsoTpRx::readTimeout(uint8_t *rxbuf, size_t *size, sysinterval_t timeout)
 		switch (frameType) {
 		case ISO_TP_FRAME_SINGLE:
 			// TODO: check that this is first packet! see isFirstFrame
-			numBytesAvailable = rxmsg.data8[isoHeaderByteIndex] & 0xf;
+			numBytesAvailable = minI(rxmsg.data8[isoHeaderByteIndex] & 0xf, dlc - 1 - isoHeaderByteIndex);
 			waitingForNumBytes = numBytesAvailable;
 			srcBuf = rxmsg.data8 + 1 + isoHeaderByteIndex;
 			break;
 		case ISO_TP_FRAME_FIRST:
-			// TODO: check that this is first packet! see isFirstFrame
+			// The first frame requires a two-byte header and a payload byte.
+			if (dlc - isoHeaderByteIndex < 3) {
+				*size = rxbuf ? buf - rxbuf : 0;
+				reset();
+				return -3;
+			}
 			waitingForNumBytes = ((rxmsg.data8[isoHeaderByteIndex] & 0xf) << 8) | rxmsg.data8[isoHeaderByteIndex + 1];
 			waitingForFrameIndex = 1;
-			numBytesAvailable = minI(waitingForNumBytes, 6 - isoHeaderByteIndex);
+			numBytesAvailable = minI(waitingForNumBytes, dlc - 2 - isoHeaderByteIndex);
 			srcBuf = rxmsg.data8 + 2 + isoHeaderByteIndex;
 //			rxTransport->onTpFirstFrame(); // used to send flow control message
 			break;
@@ -500,14 +511,18 @@ int IsoTpRx::readTimeout(uint8_t *rxbuf, size_t *size, sysinterval_t timeout)
 					frameIdx, waitingForFrameIndex);
 				return -2;
 			}
-			numBytesAvailable = minI(waitingForNumBytes, 7 - isoHeaderByteIndex);
+			numBytesAvailable = minI(waitingForNumBytes, dlc - 1 - isoHeaderByteIndex);
+			if (numBytesAvailable == 0) {
+				*size = rxbuf ? buf - rxbuf : 0;
+				reset();
+				return -3;
+			}
 			srcBuf = rxmsg.data8 + 1 + isoHeaderByteIndex;
 			waitingForFrameIndex = (waitingForFrameIndex + 1) & 0xf;
 			break;
 		case ISO_TP_FRAME_FLOW_CONTROL:
-			// todo: currently we just ignore the FC frame
-			// TODO: we should not receive FC frame while receiving data
-			break;
+			// Flow control carries no receive payload. Never enter the copy path.
+			continue;
 		default:
 			// bad frame type
 			// TODO: error codes
@@ -543,7 +558,7 @@ int IsoTpRx::readTimeout(uint8_t *rxbuf, size_t *size, sysinterval_t timeout)
 	} while (waitingForNumBytes > 0);
 
 	// received size
-	*size = buf - rxbuf;
+	*size = rxbuf ? buf - rxbuf : 0;
 
 	return overflow ? 1 : 0;
 }
