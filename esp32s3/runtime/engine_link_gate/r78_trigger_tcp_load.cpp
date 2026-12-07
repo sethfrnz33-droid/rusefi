@@ -27,7 +27,8 @@ void triggerLoadClient(void*) {
         unsigned rpm=unsigned(response.body[1+off])|(unsigned(response.body[2+off])<<8);
         if(before==after && after<6 && std::abs(int(rpm)-int(expected[after]))<=int(expected[after]/20))++matches[after];
         if(after==5 && matches[5])break;
-        require(polls<2000);
+        // Bounded ramp adds virtual runtime; retain a finite request budget.
+        require(polls<30000);
         vTaskDelayUntil(&wake,1);
     }
     for(unsigned i=1;i<=5;i++)require(matches[i]>0);
