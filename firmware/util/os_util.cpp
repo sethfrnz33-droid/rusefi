@@ -25,9 +25,16 @@
 #include "os_util.h"
 
 void chVTSetAny(virtual_timer_t *vtp, systime_t time, vtfunc_t vtfunc, void *par) {
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+    // Preserve tick-based callers without rounding below one RTOS tick.
+    if (!time || time == portMAX_DELAY) std::abort();
+    const uint64_t us = (uint64_t(time) * 1000000 + configTICK_RATE_HZ - 1) / configTICK_RATE_HZ;
+    nativeVirtualTimerArmUs(vtp, us, vtfunc, par);
+#else
 	chibios_rt::CriticalSectionLocker csl;
 
 	chVTSetI(vtp, time, vtfunc, par);
+#endif
 }
 
 #endif /* EFI_UNIT_TEST */

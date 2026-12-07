@@ -1,0 +1,172 @@
+{
+  "revision": "R66",
+  "scope": "Native virtual-timer and TunerStudio request-activity adapters; actual local ESP-IDF 5.3.1 Xtensa compile, link and ESP-EMU tests using original periodic_task.cpp and os_util.cpp with a minimal probe-only global/PCH. Performance tracing disabled in the probe. Full original Engine startup, TS command execution and complete application linkage not attempted this pass. Prior R65 build artifacts lost in container reset; source and SDK archives restored and 72 pinned dependency files reverified (14 required CRLF normalization).",
+  "application_sources": 421,
+  "last_verified_full_application_audit": "R65",
+  "compiled": 396,
+  "compile_failed_at_last_attempt": 25,
+  "local_missing_dependency_inputs": 0,
+  "registered_modules": 47,
+  "full_engine_integrated": 0,
+  "full_application_replayed": false,
+  "last_verified_full_link_errors": 12,
+  "probed_link_symbols": [
+    "chVTObjectInit(virtual_timer_t*)",
+    "chVTSetAny(virtual_timer_t*, unsigned long, void (*)(void*, void*), void*)",
+    "getSecondsSinceChannelsRequest()"
+  ],
+  "unverified_remaining_r65_link_symbols": [
+    "setCanBaud(unsigned int, int)",
+    "stopCanPins()",
+    "startCanPins()",
+    "setCanListenMode(unsigned int, bool)",
+    "tryResetWatchdog()",
+    "CanTxMessage::setDlc(unsigned char)",
+    "CanTxMessage::CanTxMessage(CanCategory, unsigned long, unsigned char, unsigned int, bool)",
+    "CanTxMessage::~CanTxMessage()",
+    "CanTxMessage::operator[](unsigned int)"
+  ],
+  "full_engine_link_rerun": false,
+  "prior_failures": [
+    {
+      "source": "console/binary/signature.cpp",
+      "first_blocker": "#include expects FILENAME"
+    },
+    {
+      "source": "console/binary_mlg_log/binary_mlg_logging.cpp",
+      "first_blocker": "updateTunerStudioState"
+    },
+    {
+      "source": "console/eficonsole.cpp",
+      "first_blocker": "port_mpu_util.h"
+    },
+    {
+      "source": "console/status_loop.cpp",
+      "first_blocker": "efiPrintfProto"
+    },
+    {
+      "source": "controllers/engine_controller_misc.cpp",
+      "first_blocker": "incomplete tskTaskControlBlock"
+    },
+    {
+      "source": "controllers/modules/ethernet_console/ethernet_console.cpp",
+      "first_blocker": "lwipthread.h"
+    },
+    {
+      "source": "development/hw_layer/poten.cpp",
+      "first_blocker": "port_mpu_util.h"
+    },
+    {
+      "source": "hw_layer/drivers/adc/ads7128.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/can/can_hw.cpp",
+      "first_blocker": "port_mpu_util.h"
+    },
+    {
+      "source": "hw_layer/drivers/can/can_msg_tx.cpp",
+      "first_blocker": "MSG_TIMEOUT"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/drv8860.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/l9779.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/mc33810.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/mc33972.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle6240.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle8888.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle9104.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/drivers/gpio/tle9201.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "hw_layer/mmc_card.cpp",
+      "first_blocker": "NO_CACHE"
+    },
+    {
+      "source": "hw_layer/smart_gpio.cpp",
+      "first_blocker": "hal.h"
+    },
+    {
+      "source": "main.cpp",
+      "first_blocker": "port_mpu_util.h"
+    },
+    {
+      "source": "rusefi.cpp",
+      "first_blocker": "memstreams.h"
+    },
+    {
+      "source": "util/datalogging.cpp",
+      "first_blocker": "chmtx.h"
+    },
+    {
+      "source": "util/loggingcentral.cpp",
+      "first_blocker": "loggingPostBuffer declaration"
+    },
+    {
+      "source": "util/os_util.cpp",
+      "first_blocker": "chVTSetI"
+    }
+  ],
+  "source_status_note": "os_util.cpp now compiles and executes in isolated actual native SDK fixture, not counted as a newly compiled full-application source until rerun. Timer class ABI changes require full rebuild; do not reuse R65 objects.",
+  "test": {
+    "runs": 3,
+    "successful_runs": 3,
+    "checks_per_run": 1716,
+    "checks_total": 5148,
+    "periodic_calls_per_run": {
+      "five_ms": 513,
+      "fifty_ms": 52,
+      "thirteen_ms": 198
+    },
+    "tick_oneshots_per_run": 16,
+    "max_fast_callback_interval_overrun_us": 30,
+    "no_early_callbacks": true,
+    "all_callbacks_core_1_task_context": true,
+    "ts_activity": "Never-requested stale elapsed saturation, first record, immediate reset, 1.2 second interval and second reset tested. Fixture simulates accepted request by calling real recorder; no TS packet executed.",
+    "watchdog_warning_observed": false,
+    "elf_sha256": "daa3a5e5c1fb2aaf253650c94bb26b27b8dea401e48b87c2f2529cc644469550",
+    "merged_image_sha256": "948989950769dcbbba8b19da178a3694eaa698c18e529cee9531a1dfc398c053",
+    "log_sha256_each": "1b6a05ff92e20f774296ffd286102e1be3abbceef7d41733ab3af52bad91238c"
+  },
+  "exact_local_source_blobs": {
+    "firmware/hw_layer/ports/esp32s3/native_virtual_timer.h": "fc14d4494ea18e944cf6bb29d897108e0022ff9d",
+    "firmware/hw_layer/ports/esp32s3/native_virtual_timer.cpp": "e6c7653adf1bf8b91708a550677722836a346764",
+    "firmware/hw_layer/ports/esp32s3/native_ts_activity.h": "72c53d2fedb7ee5993aa8ea58b3f970938f09970",
+    "firmware/hw_layer/ports/esp32s3/native_ts_activity.cpp": "88eefc6356ce1dbf6be5b25dc1b367902fdb60e1",
+    "firmware/controllers/system/periodic_task.cpp": "dbb7681ec91c70f93b6c734573a65787d9029353",
+    "firmware/util/os_util.cpp": "a15ccee549ca8ab7e7b82e663a342d7ce46eb6dd",
+    "firmware/console/binary/tunerstudio_commands.cpp": "e7154fdb7bbbcde28aad5accdf584f5c96a18f45",
+    "esp32s3/runtime/virtual_timer_probe/main/main.cpp": "c3238283906357fe78f39947d2d8672041f450b4",
+    "esp32s3/runtime/virtual_timer_probe/main/CMakeLists.txt": "c76906d1c10c73efed13763c941edf92e5fc8b62",
+    "esp32s3/runtime/virtual_timer_probe/CMakeLists.txt": "5b75ebfac8f7633398300d2e4eb440a5a1be31b2",
+    "esp32s3/runtime/virtual_timer_probe/main/global.h": "7263bbecc34ded75cd73c3e3731352034b1e59a0",
+    "esp32s3/runtime/virtual_timer_probe/main/pch.h": "e31b58ca409490491b3cf6a56bf3b141a71b1a41"
+  },
+  "limitations": [
+    "Timer uses permanent core-1 task per instance, 8192-byte stack and priority 18, task context instead of ChibiOS ISR context; owner and timer object must have static lifetime for repeated use. No cancel/destroy API implemented. No full workload or negative/invalid-context emulator test. Relative one-shot periods preserve callback-completion rearm semantics, not phase-locked timing.",
+    "Original TunerStudio packet path remains disabled in audit; modified cmdOutputChannels call site is not compiled or exercised by this probe. The native recorder preserves original 32-bit-tick saturated stale-state behavior with a separate monotonic clock.",
+    "No engine module lifecycle executed. No flashable production firmware. Full CMake integration edits untested."
+  ]
+}

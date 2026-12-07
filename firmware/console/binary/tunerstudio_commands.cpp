@@ -8,13 +8,19 @@
 
 #include "status_loop.h"
 
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+#include "native_ts_activity.h"
+#endif
+
 #if EFI_TUNER_STUDIO
 
+#if !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
 static Timer channelsRequestTimer;
 
 int getSecondsSinceChannelsRequest() {
     return static_cast<int>(channelsRequestTimer.getElapsedSeconds());
 }
+#endif
 
 /**
  * @brief 'Output' command sends out a snapshot of current values
@@ -29,8 +35,12 @@ void TunerStudio::cmdOutputChannels(TsChannelBase* tsChannel, uint16_t offset, u
 	}
 
 	if (offset < BLOCKING_FACTOR) {
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+        engine->outputChannels.outputRequestPeriod = nativeTsRecordChannelsRequest();
+#else
 		engine->outputChannels.outputRequestPeriod = static_cast<uint32_t>(channelsRequestTimer.getElapsedUs());
 		channelsRequestTimer.reset();
+#endif
 	}
 
 	tsState.outputChannelsCommandCounter++;

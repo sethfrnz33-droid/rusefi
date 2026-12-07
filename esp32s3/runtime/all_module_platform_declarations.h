@@ -49,9 +49,13 @@ void chThdSleep(sysinterval_t);
 #define CCM_OPTIONAL
 #define MSG_OK ((msg_t)0)
 using time_msecs_t = uint32_t;
+#if defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME)
+#include "native_virtual_timer.h"
+#else
 using vtfunc_t = void (*)(void*, void*);
 struct virtual_timer_t { void* opaque; };
 void chVTObjectInit(virtual_timer_t*);
+#endif
 #define TIME_MS2I(ms) pdMS_TO_TICKS(ms)
 int getCurrentRemainingStack();
 #define EXPECTED_REMAINING_STACK 128
