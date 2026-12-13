@@ -2,6 +2,7 @@
 #include "native_sent_capture.h"
 #include "native_sent_queue.h"
 #include "native_sent_irq.h"
+#include "native_sent_snapshot.h"
 #include "driver/gptimer.h"
 #include "esp_timer.h"
 #include <atomic>
@@ -221,6 +222,59 @@ static void testIrq(){
     printf("NATIVE SENT IRQ PASS | edges=%u decoded=%u reads=%u silent loss wake and idle timeout\n",irqEdges,frames,reads);
 }
 }
+using Snapshot = rusefi::esp32s3::NativeSentSnapshot;
+namespace {
+static Snapshot snapshot{20000};
+static TaskHandle_t snapshotReader, snapshotWriter;
+static constexpr unsigned snapshotFrames=512;
+static void snapshotProducer(void*) {
+    for (unsigned i=1;i<=snapshotFrames;++i) {
+        uint16_t a=(i*37)&4095;
+        uint64_t t=UINT64_C(0xffffffff)+i*100;
+        if(!snapshot.publish({uint8_t(i&15),a,uint16_t(4095-a),t},t)) abort();
+        xTaskNotifyGive(snapshotReader);
+        if(ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(1000))!=1) abort();
+        snapshot.invalidate();
+        xTaskNotifyGive(snapshotReader);
+        if(ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(1000))!=1) abort();
+    }
+    vTaskDelete(nullptr);
+}
+static void testSnapshot(){
+    Snapshot s{20000}, other{20000};
+    NativeSentDecoder::Reading v{1,2,3,4};
+    check(!s.read(100,v)&&v.capturedUs==4,"snapshot initially invalid");
+    check(s.publish({0,123,456,100},100),"snapshot publish");
+    check(other.publish({1,456,123,100},100),"independent snapshot");
+    check(!s.read(99,v),"snapshot future read rejected");
+    check(s.read(20100,v)&&v.capturedUs==100&&v.signal0==123&&v.signal1==456,"snapshot freshness boundary");
+    check(!s.read(20101,v)&&v.capturedUs==100,"snapshot expired unchanged");
+    s.invalidate();check(!s.read(101,v),"explicit invalidation");
+    check(other.read(101,v)&&v.signal0==456,"other unaffected");
+    check(!s.publish({0,123,456,100},101),"replay after loss rejected");
+    check(!s.publish({0,123,456,99},101),"out of order rejected");
+    check(s.publish({0,456,789,101},101),"new frame recovers");
+    check(!s.publish({0,4096,1,102},102)&&!s.read(102,v),"invalid payload rejected");
+    check(!s.publish({0,1,2,103},102),"future publish rejected");
+    check(!s.publish({0,1,2,103},20104),"expired publish rejected");
+    check(s.publish({0,1,2,104},104),"valid recovery");
+    snapshotReader=xTaskGetCurrentTaskHandle();
+    check(xTaskCreatePinnedToCore(snapshotProducer,"sent_snapshot",4096,nullptr,5,&snapshotWriter,1-xPortGetCoreID())==pdPASS,"snapshot writer");
+    for(unsigned i=1;i<=snapshotFrames;++i){
+        uint64_t t=UINT64_C(0xffffffff)+i*100;
+        uint16_t a=(i*37)&4095;
+        check(ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(1000))==1,"snapshot published notification");
+        check(snapshot.read(t,v)&&v.capturedUs==t&&v.signal0==a&&v.signal1==4095-a&&v.status==(i&15),"cross core coherent tuple");
+        check(snapshot.read(t+20000,v)&&v.capturedUs==t,"snapshot original acquisition time");
+        check(!snapshot.read(t+20001,v),"snapshot cross core timeout");
+        xTaskNotifyGive(snapshotWriter);
+        check(ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(1000))==1,"snapshot invalidated notification");
+        check(!snapshot.read(t,v),"cross core invalidation");
+        xTaskNotifyGive(snapshotWriter);
+    }
+    printf("NATIVE SENT SNAPSHOT PASS | frames=%u coherent tuples, freshness, replay rejection, invalidation\n",snapshotFrames);
+}
+}
 extern "C" void app_main(){
     unsigned accepted=0;
     for(unsigned mode=0;mode<3;++mode)for(bool pause:{false,true}){
@@ -241,5 +295,6 @@ extern "C" void app_main(){
     testCapture();
     testQueue();
     testIrq();
+    testSnapshot();
     printf("NATIVE SENT PASS | frames=%u checks=%u three CRC variants, pause, overflow, stale, resync\n",accepted,checks);fflush(stdout);
 }
