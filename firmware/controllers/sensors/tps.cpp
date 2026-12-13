@@ -52,7 +52,7 @@ void grapTps1PrimaryIsOpen()
 	tsCalibrationSetData(TsCalMode::Tps1Max, Sensor::getRaw(SensorType::Tps1Primary));
 }
 
-#if EFI_SENT_SUPPORT
+#if EFI_SENT_SUPPORT || defined(RUSEFI_NATIVE_SENT_SENSOR_AUDIT)
 
 extern SentTps sentTps;
 
@@ -79,6 +79,17 @@ void sentTpsDecode(SentInput sentCh) {
     sentTps.setValidValue(tpsValue, getTimeNowNt());
 }
 #endif // EFI_PROD_CODE
+
+#if defined(RUSEFI_NATIVE_SENT_SENSOR_AUDIT)
+#include "native_sent_sensor_audit.h"
+void nativeSentTpsUpdate(SentInput input, const NativeSentReading* reading, efitick_t timestamp) {
+    if (!isDigitalTps1() || engineConfiguration->EtbSentInput != input) return;
+    if (!reading) { sentTps.invalidate(); return; }
+    const float value = decodeTpsSentValue(reading->signal0);
+    if (!std::isfinite(value)) { sentTps.invalidate(); return; }
+    sentTps.setValidValue(value, timestamp);
+}
+#endif
 
 bool isDigitalTps1() {
     return (engineConfiguration->sentEtbType != SentEtbType::NONE);
