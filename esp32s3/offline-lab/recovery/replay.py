@@ -17,7 +17,11 @@ def main():
     p.add_argument('--mode',choices=('tcp','sweep','trigger','load','dispatch','capture'),default='load')
     p.add_argument('--jobs',type=int,default=8)
     p.add_argument('--configure',action='store_true',help='Configure fresh identical TS-enabled ESP-IDF build trees before replay (requires exported IDF environment)')
+    p.add_argument('--capture-handler-trace',action='store_true',help='Measure handler latency; instrumentation adds overhead')
+    p.add_argument('--capture-same-core',action='store_true',help='Compare timer source on engine core (experimental)')
     a=p.parse_args()
+    if (a.capture_handler_trace or a.capture_same_core) and a.mode!='capture':
+        p.error('capture diagnostic options require --mode capture')
     root,b,sdk,emu,out=(getattr(a,k).resolve() for k in ('root','build','sdk','emu','out'))
     out.mkdir(parents=True,exist_ok=False)
     gate=root/'esp32s3/runtime/engine_link_gate'
@@ -50,7 +54,11 @@ def main():
         run(cmd,r['directory'],out/(name+'.log'));return obj
     socket='hw_layer/ports/esp32s3/native_ts_socket.cpp'
     owners={'tcp':'r75_startup_owner','sweep':'r77_trigger_owner','trigger':'r78_running_trigger','load':'r78_trigger_load_owner','dispatch':'r78_trigger_load_owner','capture':'r85_trigger_capture_owner'}
-    owner=fixture(owners[a.mode],defines=('-DRUSEFI_DISPATCH_TIMESTAMP_AUDIT=1',) if a.mode=='dispatch' else ()); diag=fixture('native_diagnostics'); can=fixture('can_board_unavailable')
+    defines=[]
+    if a.mode=='dispatch': defines.append('-DRUSEFI_DISPATCH_TIMESTAMP_AUDIT=1')
+    if a.capture_handler_trace: defines.append('-DRUSEFI_CAPTURE_HANDLER_TRACE=1')
+    if a.capture_same_core: defines.append('-DRUSEFI_CAPTURE_SAME_CORE_AUDIT=1')
+    owner=fixture(owners[a.mode],defines=defines); diag=fixture('native_diagnostics'); can=fixture('can_board_unavailable')
     extras=[diag,can,fixture('r77_ts_loopback',socket)]
     load=fixture('r78_trigger_tcp_load',socket) if a.mode in ('load','dispatch','capture') else None
     ld=rows[0][1][0].replace('g++','ld'); combined=out/'combined.o'
@@ -77,7 +85,7 @@ def main():
         if tooth_errors:
             (out/'timing-failure.json').write_text(json.dumps(dict(mode=a.mode, passed=False, tooth_errors=tooth_errors, elf_sha256=sha(elf), image_sha256=sha(merged), uart_sha256=sha(out/'emu.log')), indent=2)+'\n')
             raise RuntimeError('Unexpected trigger/scheduler diagnostic during running regression')
-    result=dict(mode=a.mode,application=len(manifest),native=len(rows)-len(manifest),marker=marker,elf_sha256=sha(elf),image_sha256=sha(merged),uart_sha256=sha(out/'emu.log'),scope='Offline no-I/O fixture; not production')
+    result=dict(mode=a.mode,fixture_defines=defines,application=len(manifest),native=len(rows)-len(manifest),marker=marker,elf_sha256=sha(elf),image_sha256=sha(merged),uart_sha256=sha(out/'emu.log'),scope='Offline no-I/O fixture; not production')
     (out/'result.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result,indent=2))
 
 if __name__=='__main__': main()
