@@ -204,7 +204,7 @@ static LinearSensorUnit tps2s(TPS_TS_CONVERSION, SensorType::Tps2Secondary);
 static RedundantPair analogTps1(tps1p, tps1s, SensorType::Tps1Unfiltered);
 static RedundantPair tps2(tps2p, tps2s, SensorType::Tps2Unfiltered);
 
-#if EFI_SENT_SUPPORT
+#if EFI_SENT_SUPPORT || defined(RUSEFI_NATIVE_SENT_SENSOR_AUDIT)
 SentTps sentTps;
 #endif
 
@@ -269,7 +269,7 @@ void initTps() {
 			tpsSecondaryMaximum = 20;
 		}
 
-#if EFI_SENT_SUPPORT
+#if EFI_SENT_SUPPORT || defined(RUSEFI_NATIVE_SENT_SENSOR_AUDIT)
 		if (isDigitalTps1()) {
 			sentTps.invalidate();
 			sentTps.Register();
@@ -395,7 +395,7 @@ void deinitTps() {
 	tps2.deinit(isFordTps, &fordTps2);
 	pedal.deinit(isFordPps, &fordPps);
 
-#if EFI_SENT_SUPPORT
+#if EFI_SENT_SUPPORT || defined(RUSEFI_NATIVE_SENT_SENSOR_AUDIT)
 	sentTps.unregister();
 	sentTps.invalidate();
 #endif
