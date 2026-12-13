@@ -1,5 +1,8 @@
 #include "native_sent_decoder.h"
 #include "native_sent_capture.h"
+#include "native_sent_queue.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
@@ -70,6 +73,73 @@ static void testCapture(){
     NativeSentCapture zero(20000,0);check(zero.edge({0,0,1,0})==CaptureResult::Fault,"zero clock");
     printf("NATIVE SENT CAPTURE PASS | frames=%u counter/sequence wrap, loss, invalidation, independent channels\n",frames);
 }
+using rusefi::esp32s3::NativeSentQueue;
+using Queue = NativeSentQueue<32>;
+struct QueueGenerator {
+    Queue queue{20000,80000000};
+    uint32_t counter=UINT32_MAX-1000, sequence=UINT32_MAX-3;
+    uint64_t t=1000;
+    bool pulse(unsigned ticks, uint8_t flags=0) {
+        counter+=ticks*240; ++sequence; t+=ticks*3;
+        return queue.post({counter,sequence,t,flags});
+    }
+    bool frame(unsigned a,unsigned b) {
+        uint8_t n[]={0,uint8_t(a>>8),uint8_t((a>>4)&15),uint8_t(a&15),uint8_t(b&15),uint8_t((b>>4)&15),uint8_t(b>>8),0};
+        n[7]=crc(n,2);
+        if(!pulse(56))return false;
+        for(auto x:n)if(!pulse(12+x))return false;
+        return true;
+    }
+    unsigned drain() {
+        unsigned frames=0;
+        for(unsigned i=0;i<33;++i){auto r=queue.serviceOne();if(r==Queue::Result::Idle)return frames;if(r==Queue::Result::Frame)++frames;}
+        check(false,"bounded queue drain");return 0;
+    }
+    void train(){for(unsigned i=0;i<8;++i){check(frame(0xabc,0x123),"queue training post");drain();}expect(0xabc,0x123);}
+    void expect(unsigned a,unsigned b){NativeSentDecoder::Reading v{};check(queue.read(t,v),"queue reading");check(v.signal0==a&&v.signal1==b,"queue payload");}
+    void invalid(){NativeSentDecoder::Reading v{7,42,43};check(!queue.read(t,v),"queue invalid");check(v.status==7&&v.signal0==42&&v.signal1==43,"no output modification");}
+};
+static QueueGenerator crossCore;
+static TaskHandle_t consumerTask, producerTask;
+static constexpr unsigned crossFrames=512;
+static void queueProducer(void*) {
+    for(unsigned i=0;i<crossFrames;++i){
+        const unsigned value=(i*31)&4095;
+        if(!crossCore.frame(value,4095-value))abort();
+        xTaskNotifyGive(consumerTask);
+        if(ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(1000))!=1)abort();
+    }
+    vTaskDelete(nullptr);
+}
+static void testQueue(){
+    QueueGenerator a,b;
+    a.train(); b.train();
+    for(unsigned i=0;i<32;++i)check(a.pulse(12),"fill queue");
+    check(!a.pulse(12),"queue full rejects");
+    check(!a.pulse(12),"latched queue rejects");
+    check(a.queue.pending(),"fault pending without future edge");
+    a.invalid(); // read itself must service the loss, even with no later edge
+    check(!a.queue.pending(),"backlog discarded");
+    check(a.queue.serviceOne()==Queue::Result::Idle,"no replay after fault");
+    b.expect(0xabc,0x123);a.train();
+    a.queue.reportLoss(); // capture producer reports hardware loss without an edge
+    check(a.queue.pending(),"standalone hardware loss pending");a.invalid();a.train();
+    check(!a.pulse(12,SENT_FLAG_HW_OVERFLOW),"flagged capture rejected");
+    check(a.queue.serviceOne()==Queue::Result::Fault,"consumer notified");a.invalid();a.train();
+    check(a.frame(0x456,0x789),"queued complete frame");a.invalid();
+    check(a.drain()==1,"complete frame consumed");a.expect(0x456,0x789);
+    check(!a.queue.pending(),"queue empty");
+    crossCore.train();
+    consumerTask=xTaskGetCurrentTaskHandle();
+    check(xTaskCreatePinnedToCore(queueProducer,"sent_producer",4096,nullptr,5,&producerTask,1-xPortGetCoreID())==pdPASS,"cross core producer");
+    for(unsigned i=0;i<crossFrames;++i){
+        check(ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(1000))==1,"producer frame ready");
+        check(crossCore.drain()==1,"cross core frame");
+        const unsigned value=(i*31)&4095;crossCore.expect(value,4095-value);
+        xTaskNotifyGive(producerTask);
+    }
+    printf("NATIVE SENT QUEUE PASS | frames=%u full queue, silent loss, isolated channels, cross-core delivery\n",crossFrames);
+}
 extern "C" void app_main(){
     unsigned accepted=0;
     for(unsigned mode=0;mode<3;++mode)for(bool pause:{false,true}){
@@ -83,5 +153,6 @@ extern "C" void app_main(){
         g.decoder.reset();check(!g.decoder.read(g.t,v),"reset invalidates");
     }
     testCapture();
+    testQueue();
     printf("NATIVE SENT PASS | frames=%u checks=%u three CRC variants, pause, overflow, stale, resync\n",accepted,checks);fflush(stdout);
 }
