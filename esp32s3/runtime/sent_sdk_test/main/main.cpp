@@ -101,7 +101,7 @@ struct QueueGenerator {
     }
     void train(){for(unsigned i=0;i<8;++i){check(frame(0xabc,0x123),"queue training post");drain();}expect(0xabc,0x123);}
     void expect(unsigned a,unsigned b){NativeSentDecoder::Reading v{};check(queue.read(t,v),"queue reading");check(v.signal0==a&&v.signal1==b,"queue payload");}
-    void invalid(){NativeSentDecoder::Reading v{7,42,43};check(!queue.read(t,v),"queue invalid");check(v.status==7&&v.signal0==42&&v.signal1==43,"no output modification");}
+    void invalid(){NativeSentDecoder::Reading v{7,42,43,1234};check(!queue.read(t,v),"queue invalid");check(v.status==7&&v.signal0==42&&v.signal1==43&&v.capturedUs==1234,"no output modification");}
 };
 static QueueGenerator crossCore;
 static TaskHandle_t consumerTask, producerTask;
@@ -116,7 +116,7 @@ static void queueProducer(void*) {
     vTaskDelete(nullptr);
 }
 static void testQueue(){
-    QueueGenerator a,b;
+    static QueueGenerator a,b; // test buffers do not belong on app_main stack
     a.train(); b.train();
     for(unsigned i=0;i<32;++i)check(a.pulse(12),"fill queue");
     check(!a.pulse(12),"queue full rejects");
@@ -213,7 +213,11 @@ static void testIrq(){
     check(loss&&!f.failed.load()&&f.index==irqEdges+1,"silent IRQ loss delivered");
     check(frames>=irqFrames-6&&reads>0,"IRQ frames decoded");
     NativeSentDecoder::Reading v{};check(!irq.read(esp_timer_get_time(),v),"IRQ silent loss invalidates");
-    (void)irq.wait(1);check(!irq.wait(1),"IRQ idle timeout");
+    // An old notification must not cause the finite wait to return early.
+    xTaskNotifyGive(xTaskGetCurrentTaskHandle());
+    const TickType_t before=xTaskGetTickCount();
+    check(!irq.wait(3),"IRQ idle timeout with stale notification");
+    check(TickType_t(xTaskGetTickCount()-before)>=3,"IRQ actual timeout elapsed");
     printf("NATIVE SENT IRQ PASS | edges=%u decoded=%u reads=%u silent loss wake and idle timeout\n",irqEdges,frames,reads);
 }
 }
@@ -222,7 +226,12 @@ extern "C" void app_main(){
     for(unsigned mode=0;mode<3;++mode)for(bool pause:{false,true}){
         Generator g;NativeSentDecoder::Reading v{};check(!g.decoder.read(g.t,v),"blank invalid");g.train(mode,pause);
         for(unsigned i=0;i<256;++i){unsigned a=(i*17)&4095,b=4095-a;check(g.frame(mode,a,b,i&3,false,pause)==1,"frame valid");g.expect(a,b,i&3);++accepted;}
+        check(g.decoder.read(g.t,v)&&v.capturedUs==g.t,"last valid capture timestamp");
+        const uint64_t lastValid=v.capturedUs;
         check(g.frame(mode,123,456,0,true,pause)<0,"CRC rejection");g.expect((255*17)&4095,4095-((255*17)&4095),3);
+        check(g.decoder.read(g.t,v)&&v.capturedUs==lastValid,"CRC failure cannot refresh timestamp");
+        check(g.decoder.read(lastValid+20000,v)&&v.capturedUs==lastValid,"repeated read preserves capture timestamp");
+        check(!g.decoder.read(lastValid+20001,v),"expiry based on capture not read");
         check(!g.decoder.read(g.t+20001,v),"stale rejected");
         check(g.edge(12,SENT_FLAG_HW_OVERFLOW)<0,"overflow");check(!g.decoder.read(g.t,v),"overflow invalidates");g.train(mode,pause);
         check(g.decoder.pulse(100,0,g.t)<0,"nonmonotonic");check(!g.decoder.read(g.t,v),"nonmonotonic invalidates");g.train(mode,pause);
