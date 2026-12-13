@@ -80,11 +80,15 @@ bool checkSettingsWriteFailure() {
 /* If any setting storage is exist */
 #if EFI_CONFIGURATION_STORAGE
 
+#if !defined(RUSEFI_NATIVE_STORAGE_AUDIT)
 #include "mpu_util.h"
+#endif
 #include "flash_main.h"
 #include "eficonsole.h"
 
+#if !defined(RUSEFI_NATIVE_STORAGE_AUDIT)
 #include "flash_int.h"
+#endif
 
 #if EFI_TUNER_STUDIO
 #include "tunerstudio.h"
