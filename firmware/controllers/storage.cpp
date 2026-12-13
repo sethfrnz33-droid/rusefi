@@ -12,6 +12,10 @@
 #include "extra_flash_pages.h"
 #include "flash_main.h"
 #include "board_overrides.h"
+#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+#include "second_tables.h"
+#include "lua_config_page.h"
+#endif
 
 #if IS_WINDOWS_COMPILER
 // COFF weak externals need the fallback in the calling translation unit.
@@ -151,11 +155,25 @@ static bool storageWriteID(uint32_t id) {
 		return engine->module<LongTermFuelTrim>()->store();
 #endif
 	} else if (id == EFI_SECOND_TABLES_RECORD_ID) {
-		burnExtraFlashPage(EFI_SECOND_TABLES_RECORD_ID);
-		return true;
+		#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+        secondTablesPrepareForStorage();
+        return storageWrite(EFI_SECOND_TABLES_RECORD_ID, secondTablesGetStoragePtr(), secondTablesGetStorageSize()) == StorageStatus::Ok;
+#else
+        burnExtraFlashPage(EFI_SECOND_TABLES_RECORD_ID);
+        return true;
+#endif
 	} else if (id == EFI_LUA_PAGE_RECORD_ID) {
-		burnExtraFlashPage(EFI_LUA_PAGE_RECORD_ID);
-		return true;
+		#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+#if EFI_LUA
+        luaConfigPagePrepareForStorage();
+        return storageWrite(EFI_LUA_PAGE_RECORD_ID, luaConfigPageGetStoragePtr(), luaConfigPageGetStorageSize()) == StorageStatus::Ok;
+#else
+        return false;
+#endif
+#else
+        burnExtraFlashPage(EFI_LUA_PAGE_RECORD_ID);
+        return true;
+#endif
 	} else if (id == EFI_TOOTH_PROFILE_RECORD_ID) {
 		return toothProfileStorageWrite();
 	} else if (id == EFI_VR_MODEL_RECORD_ID) {
