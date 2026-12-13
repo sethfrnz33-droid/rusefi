@@ -92,7 +92,15 @@ bool storageReqestReadID(StorageItemId id);
 #if EFI_CONFIGURATION_STORAGE && !EFI_UNIT_TEST
 // Serialize protocol tune edits with the flash write. Hold this lock when
 // enqueueing a validated tune or invalidating it before a protocol edit.
-extern chibios_rt::Mutex tuneSaveMutex;
+#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+#include "native_storage_sync.h"
+using TuneSaveMutex = rusefi::esp32s3::storage_sync::Mutex;
+using TuneSaveMutexLocker = rusefi::esp32s3::storage_sync::MutexLocker;
+#else
+using TuneSaveMutex = chibios_rt::Mutex;
+using TuneSaveMutexLocker = chibios_rt::MutexLocker;
+#endif
+extern TuneSaveMutex tuneSaveMutex;
 bool storageRequestValidatedTuneWrite(StorageItemId id);
 void storageInvalidateValidatedTuneWrite(StorageItemId id);
 #endif
