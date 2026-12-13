@@ -61,7 +61,7 @@ static void initFluidPressure(LinearFunc& func, FunctionalSensor& sensor, const 
 	sensor.Register();
 }
 
-#if EFI_SENT_SUPPORT
+#if EFI_SENT_SUPPORT || defined(RUSEFI_NATIVE_SENT_SENSOR_AUDIT)
 static void initSentLinearSensor(
 		LinearFunc& func, FunctionalSensor& sensor, int in1, float out1, int in2, float out2, float min, float max) {
 	func.configure(in1, out1, in2, out2, min, max);
@@ -76,7 +76,7 @@ void initFluidPressure() {
 	initFluidPressure(oilpSensorFunc, oilpSensor, engineConfiguration->oilPressure, 10);
 	initFluidPressure(fuelPressureFuncLow, fuelPressureSensorLow, engineConfiguration->lowPressureFuel, 10);
 
-#if EFI_SENT_SUPPORT
+#if EFI_SENT_SUPPORT || defined(RUSEFI_NATIVE_SENT_SENSOR_AUDIT)
 	if ((engineConfiguration->FuelHighPressureSentType != SentFuelHighPressureType::NONE) &&
 		(engineConfiguration->FuelHighPressureSentInput != SentInput::NONE)) {
 		if (engineConfiguration->FuelHighPressureSentType == SentFuelHighPressureType::GM_TYPE) {
@@ -126,7 +126,7 @@ void deinitFluidPressure() {
 }
 
 #if EFI_PROD_CODE
-#if EFI_SENT_SUPPORT
+#if EFI_SENT_SUPPORT || defined(RUSEFI_NATIVE_SENT_SENSOR_AUDIT)
 /* init_ file is not correct place for following code, but pressure sensor is defined here and static */
 /* TODO: move? */
 
@@ -150,3 +150,13 @@ void sentPressureDecode(SentInput sentCh) {
 
 #endif /* EFI_SENT_SUPPORT */
 #endif /* EFI_PROD_CODE */
+
+#if defined(RUSEFI_NATIVE_SENT_SENSOR_AUDIT)
+#include "native_sent_sensor_audit.h"
+void nativeSentPressureUpdate(SentInput input, const NativeSentReading* reading, efitick_t timestamp) {
+    if (engineConfiguration->FuelHighPressureSentInput != input ||
+        engineConfiguration->FuelHighPressureSentType != SentFuelHighPressureType::GM_TYPE) return;
+    if (!reading) { fuelPressureSensorHigh.invalidate(); return; }
+    fuelPressureSensorHigh.postRawValue((float(reading->signal0) + float(reading->signal1)) / 2, timestamp);
+}
+#endif
