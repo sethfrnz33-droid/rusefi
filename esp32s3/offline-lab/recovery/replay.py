@@ -14,7 +14,7 @@ def run(args, cwd, log):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     for key in ('root','build','sdk','emu','out'): p.add_argument('--'+key,type=P,required=True)
-    p.add_argument('--mode',choices=('tcp','sweep','trigger','load','dispatch','capture','storage','map','sent-sensor','sent-pipeline'),default='load')
+    p.add_argument('--mode',choices=('tcp','sweep','trigger','load','dispatch','capture','storage','map','sent-sensor','sent-pipeline','sent-irq-registry'),default='load')
     p.add_argument('--jobs',type=int,default=8)
     p.add_argument('--configure',action='store_true',help='Configure fresh identical TS-enabled ESP-IDF build trees before replay (requires exported IDF environment)')
     p.add_argument('--capture-handler-trace',action='store_true',help='Measure handler latency; instrumentation adds overhead')
@@ -30,7 +30,7 @@ def main():
         for i, target in enumerate(dict.fromkeys((b,sdk))):
             if target.exists() and any(target.iterdir()):
                 raise RuntimeError(f'--configure requires an empty build directory: {target}')
-            run([sys.executable, P(os.environ['IDF_PATH'])/'tools/idf.py','-B',target,'-DIDF_TARGET=esp32s3','-DRUSEFI_FULL_ENGINE_SOURCE_SET=ON','-DRUSEFI_NATIVE_TS_AUDIT=ON','-DRUSEFI_NATIVE_STORAGE_AUDIT='+('ON' if a.mode in ('storage','map','sent-sensor','sent-pipeline') else 'OFF'),'-DRUSEFI_NATIVE_MAP_AUDIT='+('ON' if a.mode=='map' else 'OFF'),'-DRUSEFI_NATIVE_SENT_SENSOR_AUDIT='+('ON' if a.mode in ('sent-sensor','sent-pipeline') else 'OFF'),'reconfigure'],root/'esp32s3/runtime',out/f'configure-{i}.log')
+            run([sys.executable, P(os.environ['IDF_PATH'])/'tools/idf.py','-B',target,'-DIDF_TARGET=esp32s3','-DRUSEFI_FULL_ENGINE_SOURCE_SET=ON','-DRUSEFI_NATIVE_TS_AUDIT=ON','-DRUSEFI_NATIVE_STORAGE_AUDIT='+('ON' if a.mode in ('storage','map','sent-sensor','sent-pipeline','sent-irq-registry') else 'OFF'),'-DRUSEFI_NATIVE_MAP_AUDIT='+('ON' if a.mode=='map' else 'OFF'),'-DRUSEFI_NATIVE_SENT_SENSOR_AUDIT='+('ON' if a.mode in ('sent-sensor','sent-pipeline','sent-irq-registry') else 'OFF'),'reconfigure'],root/'esp32s3/runtime',out/f'configure-{i}.log')
     run(['ninja','-j',a.jobs,'rusefi_full_engine_objects'],b,out/'build.log')
     run(['ninja','-j',a.jobs,'rusefi_esp32s3_runtime.elf','bootloader','partition_table'],sdk,out/'sdk.log')
     assert (b/'config/sdkconfig.h').read_bytes()==(sdk/'config/sdkconfig.h').read_bytes(), 'SDK config mismatch'
@@ -45,11 +45,11 @@ def main():
         else: raise RuntimeError(f'Unexpected source {src}')
         assert name not in names and obj.is_file(),name
         assert '-DEFI_TUNER_STUDIO=1' in cmd and '-DRUSEFI_NATIVE_TS_AUDIT=1' in cmd,name
-        assert ('-DRUSEFI_NATIVE_STORAGE_AUDIT=1' in cmd)==(a.mode in ('storage','map','sent-sensor','sent-pipeline')), 'Storage audit build flag does not match requested mode'
+        assert ('-DRUSEFI_NATIVE_STORAGE_AUDIT=1' in cmd)==(a.mode in ('storage','map','sent-sensor','sent-pipeline','sent-irq-registry')), 'Storage audit build flag does not match requested mode'
         assert ('-DRUSEFI_NATIVE_MAP_AUDIT=1' in cmd)==(a.mode=='map'), 'MAP audit build flag does not match requested mode'
         if a.mode=='map':
             assert '-DEFI_MAP_AVERAGING=1' in cmd and '-DMODULE_MAP_AVERAGING=1' in cmd
-        assert ('-DRUSEFI_NATIVE_SENT_SENSOR_AUDIT=1' in cmd)==(a.mode in ('sent-sensor','sent-pipeline')), 'SENT sensor audit build flag mismatch'
+        assert ('-DRUSEFI_NATIVE_SENT_SENSOR_AUDIT=1' in cmd)==(a.mode in ('sent-sensor','sent-pipeline','sent-irq-registry')), 'SENT sensor audit build flag mismatch'
         names.add(name);rows.append((r,cmd,obj,name))
     assert len(manifest)==421 and manifest<=names and len(rows)==428, 'Incomplete source manifest'
     (out/'inventory.json').write_text(json.dumps([dict(source=n,object=str(o),sha256=sha(o)) for _,_,o,n in rows],indent=2)+'\n')
@@ -59,7 +59,7 @@ def main():
         cmd.extend(defines)
         run(cmd,r['directory'],out/(name+'.log'));return obj
     socket='hw_layer/ports/esp32s3/native_ts_socket.cpp'
-    owners={'tcp':'r75_startup_owner','sweep':'r77_trigger_owner','trigger':'r78_running_trigger','load':'r78_trigger_load_owner','dispatch':'r78_trigger_load_owner','capture':'r85_trigger_capture_owner','storage':'r89_storage_owner','map':'r91_map_owner','sent-sensor':'r98_sent_sensor_owner','sent-pipeline':'r99_sent_pipeline_owner'}
+    owners={'tcp':'r75_startup_owner','sweep':'r77_trigger_owner','trigger':'r78_running_trigger','load':'r78_trigger_load_owner','dispatch':'r78_trigger_load_owner','capture':'r85_trigger_capture_owner','storage':'r89_storage_owner','map':'r91_map_owner','sent-sensor':'r98_sent_sensor_owner','sent-pipeline':'r99_sent_pipeline_owner','sent-irq-registry':'r100_sent_irq_registry_owner'}
     defines=[]
     if a.mode=='dispatch': defines.append('-DRUSEFI_DISPATCH_TIMESTAMP_AUDIT=1')
     if a.capture_handler_trace: defines.append('-DRUSEFI_CAPTURE_HANDLER_TRACE=1')
@@ -79,17 +79,20 @@ def main():
     app=out/'engine.bin';merged=out/'merged.bin';esp=[sys.executable,'-m','esptool','--chip','esp32s3']
     run(esp+['elf2image','--flash_mode','dio','--flash_size','16MB','-o',app,elf],out,out/'image.log')
     partitions=sdk/'partition_table/partition-table.bin'
-    if a.mode in ('storage','map','sent-sensor','sent-pipeline'):
+    if a.mode in ('storage','map','sent-sensor','sent-pipeline','sent-irq-registry'):
         partitions=out/'storage-partitions.bin'
         run([sys.executable,P(os.environ['IDF_PATH'])/'components/partition_table/gen_esp32part.py',gate/'r89_storage_partitions.csv',partitions],out,out/'partitions.log')
         assert app.stat().st_size<=1024*1024,'Fixture application exceeds partition'
     run(esp+['merge_bin','--flash_mode','dio','--flash_size','16MB','-o',merged,'0x0',sdk/'bootloader/bootloader.bin','0x8000',partitions,'0x10000',app],out,out/'merge.log')
-    markers={'tcp':'NATIVE TS TCP PASS','sweep':'TRIGGER SWEEP COMPLETE','trigger':'RUNNING TRIGGER PASS','load':'TRIGGER TCP LOAD PASS','dispatch':'TRIGGER DISPATCH LOAD PASS','capture':'TRIGGER CAPTURE LOAD PASS','storage':'FULL STORAGE REBOOT PASS','map':'MAP SAMPLE PASS','sent-sensor':'SENT SENSOR PASS','sent-pipeline':'SENT PIPELINE PASS'}; marker=markers[a.mode]
+    markers={'tcp':'NATIVE TS TCP PASS','sweep':'TRIGGER SWEEP COMPLETE','trigger':'RUNNING TRIGGER PASS','load':'TRIGGER TCP LOAD PASS','dispatch':'TRIGGER DISPATCH LOAD PASS','capture':'TRIGGER CAPTURE LOAD PASS','storage':'FULL STORAGE REBOOT PASS','map':'MAP SAMPLE PASS','sent-sensor':'SENT SENSOR PASS','sent-pipeline':'SENT PIPELINE PASS','sent-irq-registry':'SENT IRQ REGISTRY PASS'}; marker=markers[a.mode]
     with (out/'emu.log').open('wb') as uart,(out/'emu-host.log').open('wb') as host:
         rc=subprocess.run([str(emu),'--chip','esp32s3','--firmware',str(merged),'--psram-size','8M','--net','user','--exit-on',marker],cwd=out,stdout=uart,stderr=host,timeout=120).returncode
     uart=(out/'emu.log').read_text(errors='replace'); assert rc==0 and marker in uart and 'Guru Meditation Error' not in uart and 'abort() was called' not in uart,'emulator failed'
     if a.mode=='storage': assert 'STORAGE BURN PASS' in uart and 'Read valid configuration from flash!' in uart, 'Missing burn or original config reload'
     if a.mode=='sent-pipeline': assert re.search(r'SENT PIPELINE PASS \| TPS frames=21 pressure frames=12',uart),'Unexpected SENT frame count'
+    if a.mode=='sent-irq-registry':
+        for channel in (1,2):
+            assert f'IRQ REGISTRY channel={channel} edges=216 decoded=22 published=22 loss=1' in uart, 'Unexpected IRQ registry result'
     if a.mode=='sweep': assert re.search(r'TRIGGER SWEEP COMPLETE \| pass=102 fail=0 skip=2',uart),'trigger sweep failure'
     if a.mode in ('load','dispatch','capture'): assert 'TELEMETRY PASS' in uart,'missing TCP regression'
     # A synchronized final RPM and a PASS marker do not erase a tooth error.
