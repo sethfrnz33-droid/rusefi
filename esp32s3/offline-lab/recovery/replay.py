@@ -19,8 +19,9 @@ def main():
     p.add_argument('--configure',action='store_true',help='Configure fresh identical TS-enabled ESP-IDF build trees before replay (requires exported IDF environment)')
     p.add_argument('--capture-handler-trace',action='store_true',help='Measure handler latency; instrumentation adds overhead')
     p.add_argument('--capture-same-core',action='store_true',help='Compare timer source on engine core (experimental)')
+    p.add_argument('--capture-early-queue',action='store_true',help='Compare queue handoff before alarm rearm (experimental)')
     a=p.parse_args()
-    if (a.capture_handler_trace or a.capture_same_core) and a.mode!='capture':
+    if (a.capture_handler_trace or a.capture_same_core or a.capture_early_queue) and a.mode!='capture':
         p.error('capture diagnostic options require --mode capture')
     root,b,sdk,emu,out=(getattr(a,k).resolve() for k in ('root','build','sdk','emu','out'))
     out.mkdir(parents=True,exist_ok=False)
@@ -58,6 +59,7 @@ def main():
     if a.mode=='dispatch': defines.append('-DRUSEFI_DISPATCH_TIMESTAMP_AUDIT=1')
     if a.capture_handler_trace: defines.append('-DRUSEFI_CAPTURE_HANDLER_TRACE=1')
     if a.capture_same_core: defines.append('-DRUSEFI_CAPTURE_SAME_CORE_AUDIT=1')
+    if a.capture_early_queue: defines.append('-DRUSEFI_CAPTURE_EARLY_QUEUE_AUDIT=1')
     owner=fixture(owners[a.mode],defines=defines); diag=fixture('native_diagnostics'); can=fixture('can_board_unavailable')
     extras=[diag,can,fixture('r77_ts_loopback',socket)]
     load=fixture('r78_trigger_tcp_load',socket) if a.mode in ('load','dispatch','capture') else None
