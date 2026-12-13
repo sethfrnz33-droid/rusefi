@@ -33,7 +33,8 @@ void grapTps1PrimaryIsClosed();
 void grapTps1PrimaryIsOpen();
 void grabPedalIsWideOpen();
 
-#if EFI_SENT_SUPPORT
+#if EFI_SENT_SUPPORT || defined(RUSEFI_NATIVE_SENT_SENSOR_AUDIT)
+#include "stored_value_sensor.h"
 
 struct SentTps : public StoredValueSensor {
 	SentTps() : StoredValueSensor(SensorType::Tps1Unfiltered, MS2NT(200)) {
