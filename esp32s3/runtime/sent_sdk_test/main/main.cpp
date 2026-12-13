@@ -1,4 +1,5 @@
 #include "native_sent_decoder.h"
+#include "native_sent_capture.h"
 #include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
@@ -22,6 +23,53 @@ struct Generator {
     void expect(unsigned a,unsigned b,unsigned status){NativeSentDecoder::Reading v{};check(decoder.read(t,v),"read");check(v.signal0==a&&v.signal1==b&&v.status==status,"payload");}
     void train(unsigned mode,bool pause=false){for(unsigned i=0;i<6;++i)frame(mode,0xabc,0x123,0,false,pause);expect(0xabc,0x123,0);}
 };
+using rusefi::esp32s3::NativeSentCapture;
+using CaptureResult=NativeSentCapture::Result;
+struct CaptureGenerator {
+    NativeSentCapture capture{20000,80000000};
+    uint32_t counter=UINT32_MAX-1000, sequence=UINT32_MAX-3;
+    uint64_t timeUs=1000;
+    CaptureResult pulse(unsigned ticks,uint8_t flags=0,unsigned skipped=0){
+        counter+=ticks*240; sequence+=1+skipped; timeUs+=ticks*3;
+        return capture.edge({counter,sequence,timeUs,flags});
+    }
+    CaptureResult frame(unsigned mode,unsigned a,unsigned b){
+        uint8_t n[]={0,uint8_t(a>>8),uint8_t((a>>4)&15),uint8_t(a&15),uint8_t(b&15),uint8_t((b>>4)&15),uint8_t(b>>8),0};
+        n[7]=crc(n,mode); pulse(56);CaptureResult r=CaptureResult::NoFrame;
+        for(auto x:n)r=pulse(12+x);
+        return r;
+    }
+    void train(unsigned mode){for(unsigned i=0;i<8;++i)frame(mode,0xabc,0x123);expect(0xabc,0x123);}
+    void expect(unsigned a,unsigned b){NativeSentDecoder::Reading v{};check(capture.read(timeUs,v),"capture read");check(v.signal0==a&&v.signal1==b,"capture payload");}
+    void invalid(){NativeSentDecoder::Reading v{};check(!capture.read(timeUs,v),"capture invalidated");}
+};
+static void testCapture(){
+    unsigned frames=0;
+    CaptureGenerator a,b;
+    check(a.capture.edge({a.counter,a.sequence,a.timeUs,0})==CaptureResult::Primed,"first edge only primes");
+    a.train(0); b.train(2);
+    check(a.counter<1000000 && a.sequence<100,"counter and sequence wrap");
+    for(unsigned i=0;i<256;++i){
+        unsigned x=(i*17)&4095,y=(i*29)&4095;
+        check(a.frame(0,x,4095-x)==CaptureResult::Frame,"capture A");
+        check(b.frame(2,y,4095-y)==CaptureResult::Frame,"capture B");
+        a.expect(x,4095-x);b.expect(y,4095-y);frames+=2;
+    }
+    check(a.pulse(12,0,1)==CaptureResult::Fault,"missing sequence");a.invalid();
+    b.expect((255*29)&4095,4095-((255*29)&4095));a.train(0);
+    check(a.pulse(12,SENT_FLAG_HW_OVERFLOW)==CaptureResult::Fault,"capture overflow");a.invalid();a.train(0);
+    check(a.capture.edge({a.counter,a.sequence+1,a.timeUs+1,0})==CaptureResult::Fault,"zero interval");a.invalid();
+    a.capture.reset();a.train(0);
+    check(a.pulse(300)==CaptureResult::Fault,"interval exceeds decoder width");a.invalid();a.train(0);
+    a.timeUs+=20001;check(a.pulse(56)==CaptureResult::Fault,"long gap");a.invalid();a.train(0);
+    check(a.capture.edge({a.counter+240,a.sequence+1,a.timeUs,0})==CaptureResult::Fault,"nonmonotonic acquisition time");a.invalid();
+    a.capture.reset();a.train(0);
+    NativeSentDecoder::Reading v{};check(!a.capture.read(a.timeUs+20001,v),"capture stale");
+    a.capture.reset();a.invalid();
+    NativeSentCapture bad(60000000,80000000);check(bad.edge({0,0,1,0})==CaptureResult::Fault,"ambiguous wrap configuration");
+    NativeSentCapture zero(20000,0);check(zero.edge({0,0,1,0})==CaptureResult::Fault,"zero clock");
+    printf("NATIVE SENT CAPTURE PASS | frames=%u counter/sequence wrap, loss, invalidation, independent channels\n",frames);
+}
 extern "C" void app_main(){
     unsigned accepted=0;
     for(unsigned mode=0;mode<3;++mode)for(bool pause:{false,true}){
@@ -34,5 +82,6 @@ extern "C" void app_main(){
         g.t+=20001;check(g.edge(56)==0,"gap recalibration");check(!g.decoder.read(g.t,v),"gap invalidates");g.train(mode,pause);
         g.decoder.reset();check(!g.decoder.read(g.t,v),"reset invalidates");
     }
+    testCapture();
     printf("NATIVE SENT PASS | frames=%u checks=%u three CRC variants, pause, overflow, stale, resync\n",accepted,checks);fflush(stdout);
 }
