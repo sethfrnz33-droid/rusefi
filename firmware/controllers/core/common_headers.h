@@ -73,7 +73,14 @@ template <int Marker>
 #define RUSEFI_STACK_FOREIGN_ROOT(name, function, budget)
 #endif
 
-#define EFI_CONFIGURATION_STORAGE	(EFI_STORAGE_INT_FLASH == TRUE) || (EFI_STORAGE_MFS == TRUE) || (EFI_STORAGE_SD == TRUE)
+#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+#if !defined(RUSEFI_ESP32S3_NATIVE_THREAD_RUNTIME) || EFI_PROD_CODE
+#error "Native storage audit requires offline ESP32-S3 runtime"
+#endif
+#define EFI_CONFIGURATION_STORAGE 1
+#else
+#define EFI_CONFIGURATION_STORAGE ((EFI_STORAGE_INT_FLASH == TRUE) || (EFI_STORAGE_MFS == TRUE) || (EFI_STORAGE_SD == TRUE))
+#endif
 
 #define hasLotsOfRemainingStack() (getCurrentRemainingStack() > EXPECTED_REMAINING_STACK)
 
