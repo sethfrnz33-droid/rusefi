@@ -384,7 +384,7 @@ void TunerStudio::handleWriteChunkCommand(TsChannelBase* tsChannel, uint16_t pag
 	onCalibrationWrite(page, offset, count);
 
 #if EFI_CONFIGURATION_STORAGE && !EFI_UNIT_TEST
-	chibios_rt::MutexLocker lock(tuneSaveMutex);
+	TuneSaveMutexLocker lock(tuneSaveMutex);
 #endif
 	// Special case
 	if (page == TS_PAGE_SETTINGS) {
@@ -464,7 +464,7 @@ void TunerStudio::handleCrc32Check(TsChannelBase *tsChannel, uint32_t page, uint
 	}
 	if (!tsChannel->settingsBurnPending) {
 #if EFI_CONFIGURATION_STORAGE && !EFI_UNIT_TEST
-		chibios_rt::MutexLocker lock(tuneSaveMutex);
+		TuneSaveMutexLocker lock(tuneSaveMutex);
 #endif
 		// todo: rename to onConfigCrc?
 		ConfigurationWizard::onConfigOnStartUpOrBurn(false);
@@ -611,7 +611,7 @@ void TunerStudio::finishPendingBurn(TsChannelBase* tsChannel) {
 
 	tsChannel->settingsBurnPending = false;
 #if EFI_CONFIGURATION_STORAGE && !EFI_UNIT_TEST
-	chibios_rt::MutexLocker lock(tuneSaveMutex);
+	TuneSaveMutexLocker lock(tuneSaveMutex);
 #endif
 	const uint32_t crcBefore = crc32(engineConfiguration, sizeof(persistent_config_s));
 	Timer t;
@@ -670,7 +670,7 @@ void TunerStudio::handleBurnCommand(TsChannelBase* tsChannel, uint16_t page) {
 		/* do nothing */
 	} else if (page == TS_PAGE_SECOND_TABLES || page == TS_PAGE_LUA) {
 #if EFI_CONFIGURATION_STORAGE && !EFI_UNIT_TEST
-		chibios_rt::MutexLocker lock(tuneSaveMutex);
+		TuneSaveMutexLocker lock(tuneSaveMutex);
 #endif
 		const auto id = page == TS_PAGE_SECOND_TABLES ? EFI_SECOND_TABLES_RECORD_ID : EFI_LUA_PAGE_RECORD_ID;
 		if (getExtraPageSize(id) == 0 || !validateConfigForSave()) {
@@ -1250,7 +1250,7 @@ int TunerStudio::handleCrcCommand(TsChannelBase* tsChannel, char *data, int inco
 					|| index == TS_GRAB_PEDAL_WOT || index == TS_GRAB_TPS_CLOSED || index == TS_GRAB_TPS_OPEN
 					|| index == TS_ESTIMATE_TORQUE_TABLE));
 			if (editsSettings) {
-				chibios_rt::MutexLocker lock(tuneSaveMutex);
+				TuneSaveMutexLocker lock(tuneSaveMutex);
 				storageInvalidateValidatedTuneWrite(EFI_SETTINGS_RECORD_ID);
 				executeTSCommand(subsystem, index);
 				sendOkResponse(tsChannel);
