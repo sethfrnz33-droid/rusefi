@@ -36,9 +36,18 @@ public:
     bool wait(TickType_t timeout) {
         requireOwner();
         if (!timeout || timeout == portMAX_DELAY) std::abort();
-        if (queue_.pending()) return true;
-        (void)ulTaskNotifyTake(pdTRUE,timeout);
-        return queue_.pending();
+        TimeOut_t deadline;
+        vTaskSetTimeOutState(&deadline);
+        TickType_t remaining = timeout;
+        do {
+            if (queue_.pending()) return true;
+            (void)ulTaskNotifyTake(pdTRUE,remaining);
+            // A previously serviced edge can leave a notification behind.
+            // Do not mistake that notification for elapsed timeout or extend
+            // the original deadline when it is spurious.
+            if (queue_.pending()) return true;
+        } while (xTaskCheckForTimeOut(&deadline,&remaining)==pdFALSE);
+        return false;
     }
 private:
     void requireOwner() const {
