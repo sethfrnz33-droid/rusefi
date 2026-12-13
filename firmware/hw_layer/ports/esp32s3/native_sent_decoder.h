@@ -7,7 +7,7 @@
 namespace rusefi::esp32s3 {
 class NativeSentDecoder {
 public:
-    struct Reading { uint8_t status; uint16_t signal0, signal1; };
+    struct Reading { uint8_t status; uint16_t signal0, signal1; uint64_t capturedUs; };
     explicit NativeSentDecoder(uint64_t maxAgeUs) : maxAgeUs_(maxAgeUs) {}
     int pulse(uint16_t clocks, uint8_t flags, uint64_t captureUs) {
         if (!clocks || flags || (hasPulse_ && captureUs <= lastPulseUs_)) {
@@ -28,6 +28,7 @@ public:
         if (!valid_ || nowUs < lastPulseUs_ || nowUs - lastValidUs_ > maxAgeUs_) return false;
         Reading value{};
         if (decoder_.GetSignals(&value.status, &value.signal0, &value.signal1) != 0) return false;
+        value.capturedUs = lastValidUs_;
         out = value;
         return true;
     }
