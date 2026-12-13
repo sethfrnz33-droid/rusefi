@@ -21,6 +21,11 @@ namespace audit=rusefi::esp32s3::startup_audit;
 constexpr char tag[]="capture-audit";
 constexpr unsigned capacity=50000, queueCapacity=128;
 constexpr uint32_t resolution=4000000;
+#if defined(RUSEFI_CAPTURE_SAME_CORE_AUDIT)
+constexpr int sourceCore=1;
+#else
+constexpr int sourceCore=0;
+#endif
 struct Phase { uint32_t deadline; uint8_t signals, stage; bool endCycle; };
 struct Capture { uint32_t index, late; uint64_t stamp; };
 Phase* phases=nullptr;
@@ -101,9 +106,13 @@ void task(void*) {
     ESP_LOGI(tag,"PLAN phases=%u bytes=%u",count,unsigned(capacity*sizeof(Phase)));
     startR78TriggerTcpLoad();while(!r78LoadReady.load(std::memory_order_acquire))vTaskDelay(1);
     const auto oldFast=audit::fast.load(),oldMain=audit::main.load();
-    require(xTaskCreatePinnedToCore(source,"capture_src",4096,nullptr,6,&sourceTask,0)==pdPASS,"source task");
+    require(xTaskCreatePinnedToCore(source,"capture_src",4096,nullptr,6,&sourceTask,sourceCore)==pdPASS,"source task");
     uint64_t lastStamp=0,maxDelivery=0;unsigned maxLate=0,edges=0,stageEdges=0,current=0,overdue=0,cycle=0;
-    struct Miss {unsigned index,stage,late,delivery,phaseTicks,overTicks;};
+    struct Miss {unsigned index,stage,late,delivery,phaseTicks,overTicks;
+#if defined(RUSEFI_CAPTURE_HANDLER_TRACE)
+        unsigned handlerTicks;
+#endif
+    };
     Miss misses[16]{};unsigned loggedMisses=0;
     constexpr unsigned rpmByStage[]={0,600,1500,3000,9000};
     auto report=[&]{if(current){const auto rpm=engine->rpmCalculator.getCachedRpm();ESP_LOGI(tag,"RPM expected=%u actual=%d sync=%d edges=%u capture_late_ticks=%u delivery_ticks=%llu overdue=%u",rpmByStage[current],int(rpm),int(tc.triggerState.getShaftSynchronized()),stageEdges,maxLate,(unsigned long long)maxDelivery,overdue);require(tc.triggerState.getShaftSynchronized()&&std::isfinite(rpm)&&std::abs(rpm-rpmByStage[current])<=rpmByStage[current]*.05f,"steady RPM/sync");}};
@@ -123,19 +132,32 @@ void task(void*) {
 #endif
         require(stamp>lastStamp,"nonmonotonic capture");lastStamp=stamp;
         for(unsigned ch=0;ch<2;++ch){const unsigned signal=(p.signals>>(2*ch))&3;if(signal){handleShaftSignal(ch,signal==2,stamp);++edges;++stageEdges;}}
+#if defined(RUSEFI_CAPTURE_HANDLER_TRACE)
+        const auto handlerEnd=esp32s3SchedulerTicks();
+#endif
         require(!hasFirmwareError(),"firmware error");
         // Compare directly in the independent source timer domain, after delivery.
         uint64_t complete=0;ESP_ERROR_CHECK(gptimer_get_raw_count(sourceTimer,&complete));
         if(i+1<count&&complete>=phases[i+1].deadline){
             ++overdue;
-            if(loggedMisses<16)misses[loggedMisses++]={i,current,unsigned(c.late),unsigned(now-c.stamp),unsigned(phases[i+1].deadline-p.deadline),unsigned(complete-phases[i+1].deadline)};
+            if(loggedMisses<16)misses[loggedMisses++]={i,current,unsigned(c.late),unsigned(now-c.stamp),unsigned(phases[i+1].deadline-p.deadline),unsigned(complete-phases[i+1].deadline)
+#if defined(RUSEFI_CAPTURE_HANDLER_TRACE)
+                ,unsigned(handlerEnd-now)
+#endif
+            };
         }
         if(p.endCycle){++cycle;if((current!=1||cycle>1)&&!tc.triggerState.getShaftSynchronized()){ESP_LOGE(tag,"SYNC LOSS index=%u capture_late_ticks=%u delivery_ticks=%llu",i,unsigned(c.late),(unsigned long long)(now-c.stamp));require(false,"cycle sync");}}
     }
     xTaskNotifyGive(sourceTask);while(!sourceDone.load(std::memory_order_acquire))vTaskDelay(1);
     report();ESP_LOGI(tag,"CAPTURE TOTAL phases=%u edges=%u peak=%u max_capture_late_ticks=%u max_delivery_ticks=%llu overdue=%u fault=%u",count,edges,peak,maxLate,(unsigned long long)maxDelivery,overdue,fault.load());
     require(!fault.load()&&produced==count&&uxQueueMessagesWaiting(queue)==0,"capture completeness");
-    for(unsigned m=0;m<loggedMisses;++m){const auto& d=misses[m];ESP_LOGI(tag,"MISS index=%u stage=%u alarm_late=%u delivery=%u interval=%u excess=%u",d.index,d.stage,d.late,d.delivery,d.phaseTicks,d.overTicks);}
+    for(unsigned m=0;m<loggedMisses;++m){const auto& d=misses[m];
+#if defined(RUSEFI_CAPTURE_HANDLER_TRACE)
+        ESP_LOGI(tag,"MISS index=%u stage=%u alarm_late=%u delivery=%u interval=%u excess=%u handler_ticks=%u",d.index,d.stage,d.late,d.delivery,d.phaseTicks,d.overTicks,d.handlerTicks);
+#else
+        ESP_LOGI(tag,"MISS index=%u stage=%u alarm_late=%u delivery=%u interval=%u excess=%u",d.index,d.stage,d.late,d.delivery,d.phaseTicks,d.overTicks);
+#endif
+    }
     vQueueDelete(queue);heap_caps_free(phases);
     vTaskDelay(pdMS_TO_TICKS(2000));r78LoadStage.store(5,std::memory_order_release);while(!r78LoadDone.load(std::memory_order_acquire))vTaskDelay(1);
     require(engine->rpmCalculator.getCachedRpm()==0&&audit::fast.load()>oldFast&&audit::main.load()>oldMain&&!hasFirmwareError(),"stop/control callbacks");
