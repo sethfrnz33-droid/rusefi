@@ -14,7 +14,7 @@ def run(args, cwd, log):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     for key in ('root','build','sdk','emu','out'): p.add_argument('--'+key,type=P,required=True)
-    p.add_argument('--mode',choices=('tcp','sweep','trigger','load','dispatch'),default='load')
+    p.add_argument('--mode',choices=('tcp','sweep','trigger','load','dispatch','capture'),default='load')
     p.add_argument('--jobs',type=int,default=8)
     p.add_argument('--configure',action='store_true',help='Configure fresh identical TS-enabled ESP-IDF build trees before replay (requires exported IDF environment)')
     a=p.parse_args()
@@ -49,10 +49,10 @@ def main():
         cmd.extend(defines)
         run(cmd,r['directory'],out/(name+'.log'));return obj
     socket='hw_layer/ports/esp32s3/native_ts_socket.cpp'
-    owners={'tcp':'r75_startup_owner','sweep':'r77_trigger_owner','trigger':'r78_running_trigger','load':'r78_trigger_load_owner','dispatch':'r78_trigger_load_owner'}
+    owners={'tcp':'r75_startup_owner','sweep':'r77_trigger_owner','trigger':'r78_running_trigger','load':'r78_trigger_load_owner','dispatch':'r78_trigger_load_owner','capture':'r85_trigger_capture_owner'}
     owner=fixture(owners[a.mode],defines=('-DRUSEFI_DISPATCH_TIMESTAMP_AUDIT=1',) if a.mode=='dispatch' else ()); diag=fixture('native_diagnostics'); can=fixture('can_board_unavailable')
     extras=[diag,can,fixture('r77_ts_loopback',socket)]
-    load=fixture('r78_trigger_tcp_load',socket) if a.mode in ('load','dispatch') else None
+    load=fixture('r78_trigger_tcp_load',socket) if a.mode in ('load','dispatch','capture') else None
     ld=rows[0][1][0].replace('g++','ld'); combined=out/'combined.o'
     run([ld,'-r','-o',combined,*[x[2] for x in rows],*extras],b,out/'reloc.log')
     raw=shlex.split(subprocess.check_output(['ninja','-t','commands','rusefi_esp32s3_runtime.elf'],cwd=sdk,text=True).splitlines()[-1])
@@ -64,15 +64,15 @@ def main():
     app=out/'engine.bin';merged=out/'merged.bin';esp=[sys.executable,'-m','esptool','--chip','esp32s3']
     run(esp+['elf2image','--flash_mode','dio','--flash_size','16MB','-o',app,elf],out,out/'image.log')
     run(esp+['merge_bin','--flash_mode','dio','--flash_size','16MB','-o',merged,'0x0',sdk/'bootloader/bootloader.bin','0x8000',sdk/'partition_table/partition-table.bin','0x10000',app],out,out/'merge.log')
-    markers={'tcp':'NATIVE TS TCP PASS','sweep':'TRIGGER SWEEP COMPLETE','trigger':'RUNNING TRIGGER PASS','load':'TRIGGER TCP LOAD PASS','dispatch':'TRIGGER DISPATCH LOAD PASS'}; marker=markers[a.mode]
+    markers={'tcp':'NATIVE TS TCP PASS','sweep':'TRIGGER SWEEP COMPLETE','trigger':'RUNNING TRIGGER PASS','load':'TRIGGER TCP LOAD PASS','dispatch':'TRIGGER DISPATCH LOAD PASS','capture':'TRIGGER CAPTURE LOAD PASS'}; marker=markers[a.mode]
     with (out/'emu.log').open('wb') as uart,(out/'emu-host.log').open('wb') as host:
         rc=subprocess.run([str(emu),'--chip','esp32s3','--firmware',str(merged),'--psram-size','8M','--net','user','--exit-on',marker],cwd=out,stdout=uart,stderr=host,timeout=120).returncode
     uart=(out/'emu.log').read_text(errors='replace'); assert rc==0 and marker in uart and 'Guru Meditation Error' not in uart and 'abort() was called' not in uart,'emulator failed'
     if a.mode=='sweep': assert re.search(r'TRIGGER SWEEP COMPLETE \| pass=102 fail=0 skip=2',uart),'trigger sweep failure'
-    if a.mode in ('load','dispatch'): assert 'TELEMETRY PASS' in uart,'missing TCP regression'
+    if a.mode in ('load','dispatch','capture'): assert 'TELEMETRY PASS' in uart,'missing TCP regression'
     # A synchronized final RPM and a PASS marker do not erase a tooth error.
     # Keep historical sweep expectations separate from clean running scenarios.
-    if a.mode in ('trigger','load','dispatch'):
+    if a.mode in ('trigger','load','dispatch','capture'):
         tooth_errors = [line for line in uart.splitlines() if re.search(r'\bC(?:900[0-9]|901[12])\b', line)]
         if tooth_errors:
             (out/'timing-failure.json').write_text(json.dumps(dict(mode=a.mode, passed=False, tooth_errors=tooth_errors, elf_sha256=sha(elf), image_sha256=sha(merged), uart_sha256=sha(out/'emu.log')), indent=2)+'\n')
