@@ -45,17 +45,26 @@ bool onAlarm(gptimer_handle_t timer,const gptimer_alarm_event_data_t* event,void
     if(delta>UINT32_MAX){fault.store(1,std::memory_order_release);return false;}
     const Capture captured{produced,static_cast<uint32_t>(delta),observed};
     ++produced;
+    BaseType_t wake=pdFALSE;
+    auto deliver=[&](){
+        if(xQueueSendFromISR(queue,&captured,&wake)!=pdTRUE){fault.store(4,std::memory_order_release);return false;}
+        const unsigned depth=uxQueueMessagesWaitingFromISR(queue);
+        if(depth>peak)peak=depth;
+        return true;
+    };
+#if defined(RUSEFI_CAPTURE_EARLY_QUEUE_AUDIT)
+    if(!deliver())return wake==pdTRUE;
+#endif
     if(produced<count){
         gptimer_alarm_config_t next{};next.alarm_count=phases[produced].deadline;
         uint64_t now=0;
-        if(gptimer_get_raw_count(timer,&now)!=ESP_OK){fault.store(3,std::memory_order_release);return false;}
-        if(next.alarm_count<=now){fault.store(2,std::memory_order_release);return false;}
-        if(gptimer_set_alarm_action(timer,&next)!=ESP_OK){fault.store(3,std::memory_order_release);return false;}
+        if(gptimer_get_raw_count(timer,&now)!=ESP_OK){fault.store(3,std::memory_order_release);return wake==pdTRUE;}
+        if(next.alarm_count<=now){fault.store(2,std::memory_order_release);return wake==pdTRUE;}
+        if(gptimer_set_alarm_action(timer,&next)!=ESP_OK){fault.store(3,std::memory_order_release);return wake==pdTRUE;}
     }
-    BaseType_t wake=pdFALSE;
-    if(xQueueSendFromISR(queue,&captured,&wake)!=pdTRUE){fault.store(4,std::memory_order_release);return wake==pdTRUE;}
-    const unsigned depth=uxQueueMessagesWaitingFromISR(queue);
-    if(depth>peak)peak=depth;
+#if !defined(RUSEFI_CAPTURE_EARLY_QUEUE_AUDIT)
+    if(!deliver())return wake==pdTRUE;
+#endif
     return wake==pdTRUE;
 }
 void source(void*) {
