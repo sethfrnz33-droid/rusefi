@@ -1,6 +1,10 @@
 #include "native_sent_decoder.h"
 #include "native_sent_capture.h"
 #include "native_sent_queue.h"
+#include "native_sent_irq.h"
+#include "driver/gptimer.h"
+#include "esp_timer.h"
+#include <atomic>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <cstdio>
@@ -140,6 +144,79 @@ static void testQueue(){
     }
     printf("NATIVE SENT QUEUE PASS | frames=%u full queue, silent loss, isolated channels, cross-core delivery\n",crossFrames);
 }
+using Irq = rusefi::esp32s3::NativeSentIrq<64>;
+namespace {
+constexpr unsigned irqFrames=72, irqEdges=irqFrames*9;
+struct IrqFixture {
+    Irq* irq;
+    uint32_t deadlines[irqEdges+1]{};
+    unsigned index=0; // sole ISR writer; read after stopped timer
+    std::atomic<bool> failed{false};
+    std::atomic<bool> lossSent{false};
+};
+static bool timerCapture(gptimer_handle_t timer,const gptimer_alarm_event_data_t* event,void* arg){
+    auto& f=*static_cast<IrqFixture*>(arg);
+    const unsigned i=f.index++;
+    if(i>irqEdges || event->alarm_value!=f.deadlines[i]) {
+        f.failed.store(true,std::memory_order_release);
+        return f.irq->lossFromIsr();
+    }
+    if(i==irqEdges){
+        f.lossSent.store(true,std::memory_order_release);
+        return f.irq->lossFromIsr();
+    }
+    gptimer_alarm_config_t next{};next.alarm_count=f.deadlines[i+1];
+    if(gptimer_set_alarm_action(timer,&next)!=ESP_OK){
+        f.failed.store(true,std::memory_order_release);
+        return f.irq->lossFromIsr();
+    }
+    // Synthetic edge counter from programmed alarm, not a physical pin.
+    // Timestamp is observed in the actual SDK interrupt callback.
+    return f.irq->postFromIsr({uint32_t(event->alarm_value),i,uint64_t(esp_timer_get_time()),0});
+}
+static void testIrq(){
+    // Dedicated app_main task owns the notification slot; prior test drained it.
+    static Irq irq{20000,4000000,xTaskGetCurrentTaskHandle()};
+    static IrqFixture f{&irq};
+    uint8_t n[]={0,0xa,0xb,0xc,3,2,1,0};n[7]=crc(n,2);
+    uint32_t deadline=80000; unsigned k=0;
+    for(unsigned j=0;j<irqFrames;++j){deadline+=56*12;f.deadlines[k++]=deadline;for(auto x:n){deadline+=(12+x)*12;f.deadlines[k++]=deadline;}}
+    f.deadlines[k]=deadline+8000; // one silent loss interrupt after final edge
+    gptimer_handle_t timer=nullptr;gptimer_config_t config{};
+    config.clk_src=GPTIMER_CLK_SRC_DEFAULT;config.direction=GPTIMER_COUNT_UP;config.resolution_hz=4000000;config.intr_priority=3;
+    ESP_ERROR_CHECK(gptimer_new_timer(&config,&timer));
+    uint32_t hz=0;ESP_ERROR_CHECK(gptimer_get_resolution(timer,&hz));check(hz==4000000,"IRQ clock");
+    gptimer_event_callbacks_t cb{};cb.on_alarm=timerCapture;
+    ESP_ERROR_CHECK(gptimer_register_event_callbacks(timer,&cb,&f));
+    ESP_ERROR_CHECK(gptimer_enable(timer));ESP_ERROR_CHECK(gptimer_set_raw_count(timer,0));
+    gptimer_alarm_config_t first{};first.alarm_count=f.deadlines[0];
+    ESP_ERROR_CHECK(gptimer_set_alarm_action(timer,&first));ESP_ERROR_CHECK(gptimer_start(timer));
+    unsigned frames=0, reads=0;bool loss=false;
+    const auto end=esp_timer_get_time()+1000000;
+    while(!loss && esp_timer_get_time()<end){
+        (void)irq.wait(1);
+        for(;;){
+            const auto r=irq.serviceOne();
+            if(r==Irq::Result::Idle)break;
+            if(r==Irq::Result::Fault){
+                if(f.lossSent.load(std::memory_order_acquire)){loss=true;break;}
+                check(!f.failed.load(std::memory_order_acquire),"timer source error");
+            }
+            if(r==Irq::Result::Frame)++frames;
+        }
+        NativeSentDecoder::Reading v{};
+        if(irq.read(esp_timer_get_time(),v)){
+            check(v.signal0==0xabc&&v.signal1==0x123&&v.status==0,"IRQ payload");++reads;
+        }
+    }
+    ESP_ERROR_CHECK(gptimer_stop(timer));ESP_ERROR_CHECK(gptimer_disable(timer));ESP_ERROR_CHECK(gptimer_del_timer(timer));
+    check(loss&&!f.failed.load()&&f.index==irqEdges+1,"silent IRQ loss delivered");
+    check(frames>=irqFrames-6&&reads>0,"IRQ frames decoded");
+    NativeSentDecoder::Reading v{};check(!irq.read(esp_timer_get_time(),v),"IRQ silent loss invalidates");
+    (void)irq.wait(1);check(!irq.wait(1),"IRQ idle timeout");
+    printf("NATIVE SENT IRQ PASS | edges=%u decoded=%u reads=%u silent loss wake and idle timeout\n",irqEdges,frames,reads);
+}
+}
 extern "C" void app_main(){
     unsigned accepted=0;
     for(unsigned mode=0;mode<3;++mode)for(bool pause:{false,true}){
@@ -154,5 +231,6 @@ extern "C" void app_main(){
     }
     testCapture();
     testQueue();
+    testIrq();
     printf("NATIVE SENT PASS | frames=%u checks=%u three CRC variants, pause, overflow, stale, resync\n",accepted,checks);fflush(stdout);
 }
