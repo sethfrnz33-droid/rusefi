@@ -20,7 +20,7 @@
 #include "storage_board_hooks.inc"
 #endif
 
-#if EFI_CONFIGURATION_STORAGE
+#if EFI_CONFIGURATION_STORAGE && !defined(RUSEFI_NATIVE_STORAGE_AUDIT)
 #include "mpu_util.h"
 #endif
 
@@ -36,6 +36,13 @@ std::optional<setup_custom_bool_type> custom_board_allowFlashNow;
 
 bool storageAllowWriteID(StorageItemId id)
 {
+#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+    // Require an explicit board permission provider; no forced-write exception.
+    (void)id;
+    return custom_board_allowFlashNow.has_value() &&
+        get_board_override_result(custom_board_allowFlashNow, false) &&
+        engine->rpmCalculator.isStopped();
+#else
 #if (EFI_STORAGE_INT_FLASH == TRUE) || defined(EFI_UNIT_TEST)
 	if ((id == EFI_SETTINGS_RECORD_ID) ||
 		(id == EFI_SETTINGS_BACKUP_RECORD_ID)) {
@@ -74,6 +81,7 @@ bool storageAllowWriteID(StorageItemId id)
 
 	// Other boards retain their existing external-storage behavior.
 	return true;
+#endif
 }
 #endif // EFI_CONFIGURATION_STORAGE || defined(EFI_UNIT_TEST)
 
@@ -98,7 +106,11 @@ static constexpr size_t storagesCount = STORAGE_TOTAL;
 
 static SettingStorageBase *storages[storagesCount];
 
+#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+static rusefi::esp32s3::storage_sync::Mailbox<16> storageManagerMb;
+#else
 chibios_rt::Mailbox<msg_t, 16> storageManagerMb;
+#endif
 
 #define MSG_CMD_WRITE		(0)
 // force settings save independently of mcuCanFlashWhileRunning()
@@ -111,7 +123,11 @@ chibios_rt::Mailbox<msg_t, 16> storageManagerMb;
 #define MSG_CMD_WRITE_VALIDATED_TUNE (6)
 #define MSG_ID_MASK		0x1f
 
+#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+TuneSaveMutex tuneSaveMutex;
+#else
 chibios_rt::Mutex tuneSaveMutex;
+#endif
 // Protected by tuneSaveMutex. A record ID in the mailbox carries no tune bytes.
 static uint32_t validatedTuneWrites = 0;
 
@@ -250,10 +266,17 @@ StorageStatus storageRead(StorageItemId id, uint8_t *ptr, size_t size) {
 
 static bool storageManagerSendCmd(uint32_t cmd, uint32_t arg)
 {
-	msg_t msg = ((cmd & 0xff) << 24) | (arg & 0x00ffffff);
+	#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+    const bool recordCommand = cmd == MSG_CMD_WRITE || cmd == MSG_CMD_WRITE_NOW || cmd == MSG_CMD_READ || cmd == MSG_CMD_WRITE_VALIDATED_TUNE;
+    if (recordCommand && (arg == 0 || arg >= EFI_STORAGE_TOTAL_ITEMS)) return false;
+    if ((cmd == MSG_CMD_REG || cmd == MSG_CMD_UNREG) && arg >= STORAGE_TOTAL) return false;
+    return storageManagerMb.post((cmd << 24) | arg);
+#else
+    msg_t msg = ((cmd & 0xff) << 24) | (arg & 0x00ffffff);
 	// Note: we are not sure about caller context and using universal (but not optimal) chSysGetStatusAndLockX()
 	chibios_rt::CriticalSectionLocker csl;
 	return (storageManagerMb.postI(msg) == MSG_OK);
+#endif
 }
 
 bool storageRequestWriteID(StorageItemId id, bool forced) {
@@ -331,7 +354,27 @@ bool storagRequestUnregisterStorage(StorageType id)
 }
 
 // bitmap of flags per pageId. Reminder that page numbers start from 1, see StorageItemId
+#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+static std::atomic<uint32_t> pendingWrites{0};
+#else
 static uint32_t pendingWrites = 0;
+#endif
+// Single consumer owns all pending-write mutations. Readers on either core
+// only observe the published mask; no Xtensa libatomic RMW dependency.
+static void addPendingWrite(uint32_t mask) {
+#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+    pendingWrites.store(pendingWrites.load(std::memory_order_relaxed) | mask, std::memory_order_release);
+#else
+    pendingWrites |= mask;
+#endif
+}
+static void clearPendingWrite(uint32_t mask) {
+#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+    pendingWrites.store(pendingWrites.load(std::memory_order_relaxed) & ~mask, std::memory_order_release);
+#else
+    pendingWrites &= ~mask;
+#endif
+}
 static uint32_t pendingReads = 0;
 static uint32_t pendingTuneValidation = 0;
 
@@ -376,7 +419,11 @@ static bool storageWriteBackoffActive(StorageItemId id) {
 }
 
 static bool tryWriteValidatedTune(StorageItemId id) {
-	chibios_rt::MutexLocker lock(tuneSaveMutex);
+	#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+    TuneSaveMutexLocker lock(tuneSaveMutex);
+#else
+    chibios_rt::MutexLocker lock(tuneSaveMutex);
+#endif
 	const auto mask = getTuneWriteMask(id);
 	if ((validatedTuneWrites & mask) != mask) {
 		efiPrintf("Tune edited after Burn; not saved. Burn again to save the new tune.");
@@ -391,19 +438,30 @@ static bool tryWriteValidatedTune(StorageItemId id) {
 }
 
 /* in case of MFS or SD card we need more stack */
+#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+static constexpr int storageManagerThreadStackSize = 8192;
+#else
 static constexpr int storageManagerThreadStackSize = STORAGE_MANAGER_THREAD_STACK_SIZE;
 static THD_WORKING_AREA(storageManagerThreadStack, storageManagerThreadStackSize);
+#endif
 
 static void storageManagerThread(void*) {
+	#if !defined(RUSEFI_NATIVE_STORAGE_AUDIT)
 	chRegSetThreadName("storage manger");
+#endif
 
 	while (true) {
+#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+        uint32_t msg;
+        if (storageManagerMb.fetch(msg, pdMS_TO_TICKS(STORAGE_MANAGER_POLL_INTERVAL_MS))) {
+#else
 		msg_t ret;
 		msg_t msg;
 
 		// Wait for a request to come in or timeout
 		ret = storageManagerMb.fetch(&msg, TIME_MS2I(STORAGE_MANAGER_POLL_INTERVAL_MS));
 		if (ret == MSG_OK) {
+#endif
 			uint8_t cmd = (msg >> 24) & 0xff;
 			uint32_t id = msg & MSG_ID_MASK;
 
@@ -414,18 +472,22 @@ static void storageManagerThread(void*) {
 			case MSG_CMD_WRITE:
 				// Latest request wins when legacy and validated requests share an ID.
 				pendingTuneValidation &= ~BIT(id);
-				pendingWrites |= BIT(id);
+				addPendingWrite(BIT(id));
 				break;
 			case MSG_CMD_WRITE_VALIDATED_TUNE:
 				pendingTuneValidation |= BIT(id);
-				pendingWrites |= BIT(id);
+				addPendingWrite(BIT(id));
 				break;
 			case MSG_CMD_WRITE_NOW:
-				pendingWrites |= BIT(id);
+				addPendingWrite(BIT(id));
 				pendingTuneValidation &= ~BIT(id);
 				// skip storageAllowWriteID() check
-				if (storageTryWriteID((StorageItemId)id)) {
-					pendingWrites &= ~BIT(id);
+				#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+                if (storageAllowWriteID((StorageItemId)id) && storageTryWriteID((StorageItemId)id)) {
+#else
+                if (storageTryWriteID((StorageItemId)id)) {
+#endif
+					clearPendingWrite(BIT(id));
 				}
 				break;
 			case MSG_CMD_PING:
@@ -455,9 +517,13 @@ static void storageManagerThread(void*) {
 				/* ignore */
 				break;
 			}
-		}
+#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+            // Publish pending work before releasing the queue claim.
+            storageManagerMb.finish();
+#endif
+        }
 
-		// check if we can read some of pending IDs...
+        // check if we can read some of pending IDs...
 		for (size_t i = 0; (i < EFI_STORAGE_TOTAL_ITEMS) && pendingReads; i++) {
 			if ((pendingReads & BIT(i)) == 0) {
 				continue;
@@ -496,7 +562,7 @@ static void storageManagerThread(void*) {
 
 			const bool finished = (pendingTuneValidation & BIT(id)) ? tryWriteValidatedTune(id) : storageTryWriteID(id);
 			if (finished) {
-				pendingWrites &= ~BIT(id);
+				clearPendingWrite(BIT(id));
 				pendingTuneValidation &= ~BIT(id);
 			}
 		}
@@ -511,7 +577,10 @@ bool getNeedToWriteConfiguration() {
 }
 
 bool storageIsBusy() {
-	bool requestQueued;
+#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+    return storageManagerMb.busy() || pendingWrites.load(std::memory_order_acquire) != 0;
+#else
+    bool requestQueued;
 	{
 		// a request that was posted but not yet fetched by the manager thread
 		// is not reflected in pendingWrites yet
@@ -521,6 +590,7 @@ bool storageIsBusy() {
 	// a pendingWrites bit stays set while storageWriteID() is executing, so
 	// this also covers a write that is currently in flight
 	return requestQueued || (pendingWrites != 0);
+#endif
 }
 
 bool storageWaitIdle(unsigned int timeoutMs) {
@@ -561,7 +631,12 @@ void initStorage() {
 	}
 #endif // EFI_STORAGE_MFS
 
-	chThdCreateStatic(storageManagerThreadStack, sizeof(storageManagerThreadStack), PRIO_STORAGE_MANAGER, storageManagerThread, nullptr);
+	#if defined(RUSEFI_NATIVE_STORAGE_AUDIT)
+    // The offline owner supplies the backend and flash permission.
+    if (xTaskCreatePinnedToCore(storageManagerThread, "storage_manager", storageManagerThreadStackSize, nullptr, 2, nullptr, 1) != pdPASS) std::abort();
+#else
+    chThdCreateStatic(storageManagerThreadStack, sizeof(storageManagerThreadStack), PRIO_STORAGE_MANAGER, storageManagerThread, nullptr);
+#endif
 }
 
 #else // !EFI_CONFIGURATION_STORAGE
