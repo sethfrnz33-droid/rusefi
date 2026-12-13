@@ -52,6 +52,9 @@ void task(void*) {
     unsigned stage=0, previousRpm=600, rampCycles=0, rampEdges=0;
     unsigned overduePhases=0;
     efitick_t priorCompleted=0;
+#if defined(RUSEFI_DISPATCH_TIMESTAMP_AUDIT)
+    efitick_t priorDispatch=0;
+#endif
     auto feedCycle = [&](unsigned rpm) {
         const double cycleNt=double(shape.getCycleDuration())*60000000.0*US_TO_NT_MULTIPLIER/(360.0*rpm);
         for(unsigned j=0;j<shape.getSize();j++) {
@@ -59,12 +62,21 @@ void task(void*) {
             // Count a feeder backlog instead of silently catching up with historical timestamps.
             if(priorCompleted>stamp) ++overduePhases;
             waitUntil(stamp);
-            const auto late=getTimeNowNt()-stamp; if(late>maxLate)maxLate=late;
+            const auto dispatch=getTimeNowNt();
+            const auto late=dispatch-stamp; if(late>maxLate)maxLate=late;
+            require(late>=0,"synthetic feeder dispatched early");
+#if defined(RUSEFI_DISPATCH_TIMESTAMP_AUDIT)
+            require(dispatch>priorDispatch,"nonmonotonic observed dispatch timestamp");
+            priorDispatch=dispatch;
+            const auto eventStamp=dispatch;
+#else
+            const auto eventStamp=stamp;
+#endif
             for(unsigned ch=0;ch<2;ch++) {
                 if(!needEvent(j,shape.wave,ch))continue;
                 bool rising=shape.wave.getChannelState(ch,j)==TriggerValue::RISE;
                 rising ^= ch==0?engineConfiguration->invertPrimaryTriggerSignal:engineConfiguration->invertSecondaryTriggerSignal;
-                handleShaftSignal(ch,rising,stamp); ++edges;
+                handleShaftSignal(ch,rising,eventStamp); ++edges;
             }
             priorCompleted=getTimeNowNt();
             require(!hasFirmwareError(),"firmware error during trigger feed");
@@ -114,7 +126,11 @@ void task(void*) {
     require(stopped==0,"RPM timeout");
     require(audit::fast.load()>oldFast && audit::main.load()>oldMain && !hasFirmwareError(),"control loop progress");
     ESP_ERROR_CHECK(esp_timer_delete(timer));
+#if defined(RUSEFI_DISPATCH_TIMESTAMP_AUDIT)
+    ESP_LOGI(tag,"TRIGGER DISPATCH LOAD PASS | edges=%u | observed task-dispatch timestamps; no physical I/O",edges);
+#else
     ESP_LOGI(tag,"TRIGGER TCP LOAD PASS | edges=%u | synthetic timestamps; no physical I/O",edges);
+#endif
     vTaskDelete(nullptr);
 }
 }
